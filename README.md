@@ -14,9 +14,12 @@ this process with [JPype](https://jpype.readthedocs.io) and calls the algorithms
 are plain Java, they need no graphical toolkit, and the answers are bit-identical to the ones the
 SplitsTree application gives.
 
-Seven jars, 13 MB, bundled in the wheel. Because nothing ever starts a JavaFX toolkit, the
-platform-specific parts of those jars are never loaded, so one `py3-none-any` wheel serves every
-platform.
+Seven jars, 13 MB, bundled in the wheel, and one `py3-none-any` wheel serves every platform. The
+jars carry JavaFX native libraries for one platform only, but nothing here starts a graphics
+toolkit, so when those libraries cannot be loaded the failure is caught and the computation is
+unaffected. That has been tested the hard way: with x86_64 JavaFX jars under an arm64 JVM, every
+native fails to load with `UnsatisfiedLinkError` and PhyloFusion still returns the same network,
+with the same hybridization number, as the Java application does.
 
 ## Requirements
 
@@ -44,10 +47,14 @@ print(st.splitstree_version())         # which SplitsTree the jars came from
 A process gets one JVM, once — JPype cannot restart it — so `configure()` raises rather than
 silently doing nothing if called too late.
 
-Java's `stderr` carries progress chatter from the algorithms. `st.configure(quiet=True)` silences
-it. It is off by default because it would also swallow stack traces that Java prints rather than
-throws; exceptions are unaffected either way, since JPype turns a thrown Java exception into a
-Python one.
+Java's `stderr` carries progress chatter from the algorithms, and on a machine whose JavaFX
+natives do not match the JVM it also carries a wall of harmless `UnsatisfiedLinkError` noise
+(jloda's `ProgramProperties` asks for a JavaFX font in a static initialiser, and the attempt to
+start a graphics pipeline fails). `st.configure(quiet=True)` silences all of it.
+
+It is off by default because it would also swallow stack traces that Java prints rather than
+throws. Exceptions are unaffected either way: JPype turns a thrown Java exception into a Python
+one, it does not read stderr.
 
 ## Developing
 
