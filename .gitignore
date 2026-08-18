@@ -1,0 +1,13 @@
+# The SplitsTree jars are build artefacts, ~13 MB, and would go stale in git.
+# tools/sync_jars.py puts them here from a SplitsTree build before a wheel is built.
+splitstree/jars/
+
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.idea/

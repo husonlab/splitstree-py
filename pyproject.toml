@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "splitstree"
+version = "0.0.1.dev0"
+description = "Phylogenetic trees and networks: the SplitsTree algorithms, from Python"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Daniel H. Huson" }]
+keywords = ["phylogenetics", "phylogenetic networks", "splits", "neighbor-net", "bioinformatics"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "JPype1>=1.5",
+    "numpy>=1.22",
+]
+
+[project.optional-dependencies]
+bio = ["biopython>=1.80", "dendropy>=4.5", "networkx>=3.0"]
+dev = ["pytest>=7", "build", "pyyaml"]
+
+[project.urls]
+Homepage = "https://github.com/husonlab/splitstree-py"
+SplitsTree = "https://husonlab.github.io/splitstree6"
+
+[tool.setuptools.packages.find]
+include = ["splitstree*"]
+
+# The jars are build artefacts of SplitsTree, not sources. They are absent from the
+# repository (see .gitignore) and put in place by tools/sync_jars.py before a build.
+[tool.setuptools.package-data]
+splitstree = ["jars/*.jar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
