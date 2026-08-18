@@ -17,7 +17,15 @@ for now algorithms are reached through their Java classes:
     (2, 2)
 """
 
-from ._jvm import configure, is_started, jvm, silence_java_stderr, start
+from ._jvm import (
+    clear_java_messages,
+    configure,
+    is_started,
+    java_messages,
+    jvm,
+    silence_java_stderr,
+    start,
+)
 from .blocks import Characters, Distances, Network, Split, Splits, Taxa, Trees
 from .io import (
     detect,
@@ -63,6 +71,8 @@ __all__ = [
     "is_started",
     "jvm",
     "silence_java_stderr",
+    "java_messages",
+    "clear_java_messages",
     "splitstree_version",
     "SplitsTreeError",
     "JvmNotFoundError",

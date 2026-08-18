@@ -48,13 +48,21 @@ A process gets one JVM, once — JPype cannot restart it — so `configure()` ra
 silently doing nothing if called too late.
 
 Java's `stderr` carries progress chatter from the algorithms, and on a machine whose JavaFX
-natives do not match the JVM it also carries a wall of harmless `UnsatisfiedLinkError` noise
-(jloda's `ProgramProperties` asks for a JavaFX font in a static initialiser, and the attempt to
-start a graphics pipeline fails). `st.configure(quiet=True)` silences all of it.
+natives do not match the JVM it also carries a wall of harmless `UnsatisfiedLinkError` noise. A
+library should not print any of that, so it is **captured rather than printed** by default -
+nothing is lost, and `st.java_messages()` returns it. That is the equivalent of opening the
+message window in the SplitsTree application, where this output is not shown either unless you go
+looking for it.
 
-It is off by default because it would also swallow stack traces that Java prints rather than
-throws. Exceptions are unaffected either way: JPype turns a thrown Java exception into a Python
-one, it does not read stderr.
+```python
+st.java_messages()          # everything Java has written to stderr
+st.configure(quiet=False)   # or just let it print, as the tools do
+```
+
+Exceptions are unaffected either way: JPype turns a thrown Java exception into a Python one, it
+does not read stderr. What capture does affect is a stack trace that Java *prints* rather than
+throws — that now shows up in `java_messages()`. Making more of those propagate properly is a
+SplitsTree-side improvement for later.
 
 ## Developing
 

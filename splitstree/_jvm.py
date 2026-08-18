@@ -42,8 +42,10 @@ _config: dict = {
     "jvm_path": None,
     "jars": None,
     "extra_classpath": [],
-    "quiet": False,
+    "quiet": True,
 }
+
+_captured = None   # java.io.ByteArrayOutputStream holding Java's stderr while quiet
 
 
 # --------------------------------------------------------------------------- arch
@@ -265,7 +267,8 @@ def configure(*, heap: str | None = None, threads: int | None = None,
     :param jvm_path: a specific Java home to use, skipping the search
     :param jars: directory holding the SplitsTree jars
     :param extra_classpath: further jars or directories to put on the classpath
-    :param quiet: silence Java's stderr, which algorithms use for progress chatter
+    :param quiet: capture Java's stderr rather than printing it (default True);
+        see :func:`java_messages`
     :raises AlreadyStartedError: if the JVM is already running
     """
     if _started:
@@ -314,17 +317,51 @@ def start() -> None:
 
 
 def silence_java_stderr() -> None:
-    """Redirect Java's ``System.err`` to nowhere.
+    """Capture Java's ``System.err`` instead of letting it print. On by default.
 
-    Algorithms print progress lines there (``NNet algorithm: ActiveSet taxa: 5 ...``),
-    which is right for a command-line tool and noise in a library. Exceptions are
-    unaffected: JPype turns a thrown Java exception into a Python one, it does not
-    read stderr. Stack traces that Java merely *prints* (jloda's ``Basic.caught``)
-    are lost, which is why this is off by default.
+    Algorithms write progress lines there (``NNet algorithm: ActiveSet taxa: 5 ...``),
+    and on a machine whose JavaFX natives do not match the JVM there is a page of
+    harmless ``UnsatisfiedLinkError`` as well. That is right for a command-line tool
+    and wrong for a library.
+
+    Captured rather than discarded, so nothing is actually lost: :func:`java_messages`
+    returns it, which is the equivalent of opening the message window in the SplitsTree
+    application. Java users do not see this output either unless they go looking.
+
+    Exceptions are unaffected either way: JPype turns a thrown Java exception into a
+    Python one, it does not read stderr. What capture *does* affect is a stack trace
+    that Java prints rather than throws (jloda's ``Basic.caught``) - which now shows up
+    in :func:`java_messages` rather than on the console.
     """
-    from java.io import OutputStream, PrintStream
+    global _captured
+    from java.io import ByteArrayOutputStream, PrintStream
     from java.lang import System
-    System.setErr(PrintStream(OutputStream.nullOutputStream()))
+    _captured = ByteArrayOutputStream()
+    System.setErr(PrintStream(_captured, True))
+
+
+MAX_CAPTURED = 1 << 20
+
+
+def java_messages(*, clear: bool = False) -> str:
+    """Whatever Java has written to stderr since the JVM started.
+
+    Empty unless ``quiet`` is on, which it is by default. The buffer is reset once it
+    passes 1 MB, so a long session cannot grow without bound; anything that chatty is
+    better read with ``configure(quiet=False)``.
+    """
+    global _captured
+    if _captured is None:
+        return ""
+    text = str(_captured.toString("UTF-8"))
+    if clear or _captured.size() > MAX_CAPTURED:
+        _captured.reset()
+    return text
+
+
+def clear_java_messages() -> None:
+    if _captured is not None:
+        _captured.reset()
 
 
 def is_started() -> bool:

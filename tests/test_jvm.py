@@ -115,3 +115,48 @@ def test_the_algorithms_are_reachable_and_give_the_known_answer():
     NeighborNet().compute(ProgressSilent(), taxa, dist, splits)
     assert int(splits.getNsplits()) == 7
     assert round(float(splits.getFit()), 1) == 100.0
+
+
+# ------------------------------------------------------- quiet and capture
+
+def test_quiet_is_on_by_default():
+    """Decided 2026-08-18: a library should not print progress chatter, and Java users
+    do not see this output either unless they open the message window."""
+    from splitstree import _jvm
+    assert _jvm._config["quiet"] is True
+
+
+def test_java_stderr_is_captured_not_discarded(capfd):
+    """The Python equivalent of opening the message window."""
+    st.start()
+    st.clear_java_messages()
+    from java.lang import System as JSystem
+    JSystem.err.println("a message from Java")
+
+    out, err = capfd.readouterr()
+    assert "a message from Java" not in err          # not on the console
+    assert "a message from Java" in st.java_messages()  # but not lost either
+
+
+def test_java_messages_can_be_cleared():
+    st.start()
+    from java.lang import System as JSystem
+    JSystem.err.println("transient")
+    assert st.java_messages(clear=True)
+    assert st.java_messages() == ""
+
+
+def test_algorithm_chatter_is_captured():
+    """The real case: NeighborNet writes three lines unless progress is silent."""
+    import numpy as np
+    from jloda.util.progress import ProgressPercentage
+    from splitstree6.algorithms.distances.distances2splits import NeighborNet
+    from splitstree6.data import SplitsBlock
+
+    st.start()
+    st.clear_java_messages()
+    a = np.array([[0., 2., 5., 6., 6.], [2., 0., 5., 6., 6.], [5., 5., 0., 3., 3.],
+                  [6., 6., 3., 0., 2.], [6., 6., 3., 2., 0.]])
+    d = st.Distances(a, list("abcde"))
+    NeighborNet().compute(ProgressPercentage(), d.taxa._block, d._block, SplitsBlock())
+    assert "NNet algorithm" in st.java_messages()
