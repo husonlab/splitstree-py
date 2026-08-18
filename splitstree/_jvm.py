@@ -45,7 +45,8 @@ _config: dict = {
     "quiet": True,
 }
 
-_captured = None   # java.io.ByteArrayOutputStream holding Java's stderr while quiet
+_captured = None        # java.io.ByteArrayOutputStream holding Java's stderr while quiet
+_capture_stream = None  # the PrintStream we installed, so we can tell if it was replaced
 
 
 # --------------------------------------------------------------------------- arch
@@ -333,11 +334,12 @@ def silence_java_stderr() -> None:
     that Java prints rather than throws (jloda's ``Basic.caught``) - which now shows up
     in :func:`java_messages` rather than on the console.
     """
-    global _captured
+    global _captured, _capture_stream
     from java.io import ByteArrayOutputStream, PrintStream
     from java.lang import System
     _captured = ByteArrayOutputStream()
-    System.setErr(PrintStream(_captured, True))
+    _capture_stream = PrintStream(_captured, True)
+    System.setErr(_capture_stream)
 
 
 MAX_CAPTURED = 1 << 20
@@ -353,6 +355,7 @@ def java_messages(*, clear: bool = False) -> str:
     global _captured
     if _captured is None:
         return ""
+    _reinstall_capture()
     text = str(_captured.toString("UTF-8"))
     if clear or _captured.size() > MAX_CAPTURED:
         _captured.reset()
@@ -361,7 +364,25 @@ def java_messages(*, clear: bool = False) -> str:
 
 def clear_java_messages() -> None:
     if _captured is not None:
+        _reinstall_capture()
         _captured.reset()
+
+
+def _reinstall_capture() -> None:
+    """Put our stream back if something replaced System.err.
+
+    SplitsTree legitimately swaps System.err in places - Basic.hideSystemErr() around a
+    noisy third-party call, for instance - and a swap that is not restored leaves capture
+    pointing at a stream nobody reads. Observed after running the whole algorithm
+    catalogue in sequence, though not reproducible from any single algorithm, so rather
+    than depend on finding the culprit this simply re-installs. Anything written while
+    someone else owned the stream is gone; nothing after this call is.
+    """
+    if _capture_stream is None:
+        return
+    from java.lang import System
+    if not System.err.equals(_capture_stream):
+        System.setErr(_capture_stream)
 
 
 def is_started() -> bool:

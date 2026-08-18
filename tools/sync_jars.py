@@ -31,6 +31,9 @@ WANTED = [
     # their warning paths - NexmlReader does. Without this, reading certain files dies with
     # NoClassDefFoundError: javafx/scene/control/Label. Found by the examples-corpus sweep.
     ("javafx-controls-*-*.jar", True),
+    # AutumnAlgorithm uses commons-collections4 LRUMap. Found by the catalogue smoke
+    # test, which is the only thing that had ever constructed every algorithm.
+    ("commons-collections4-*.jar", True),
 ]
 
 

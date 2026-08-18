@@ -26,6 +26,8 @@ from ._jvm import (
     silence_java_stderr,
     start,
 )
+from . import algorithms as _algorithms
+from .algorithms import *  # noqa: F401,F403 - the generated algorithm surface
 from .blocks import Characters, Distances, Network, Split, Splits, Taxa, Trees
 from .io import (
     detect,
@@ -79,6 +81,7 @@ __all__ = [
     "JarsNotFoundError",
     "AlreadyStartedError",
     "__version__",
+    *_algorithms.__all__,
 ]
 
 
