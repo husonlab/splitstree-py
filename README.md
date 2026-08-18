@@ -14,7 +14,7 @@ this process with [JPype](https://jpype.readthedocs.io) and calls the algorithms
 are plain Java, they need no graphical toolkit, and the answers are bit-identical to the ones the
 SplitsTree application gives.
 
-Seven jars, 13 MB, bundled in the wheel, and one `py3-none-any` wheel serves every platform. The
+Eight jars, 16 MB, bundled in the wheel, and one `py3-none-any` wheel serves every platform. The
 jars carry JavaFX native libraries for one platform only, but nothing here starts a graphics
 toolkit, so when those libraries cannot be loaded the failure is caught and the computation is
 unaffected. That has been tested the hard way: with x86_64 JavaFX jars under an arm64 JVM, every

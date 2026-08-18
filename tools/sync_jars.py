@@ -27,6 +27,10 @@ WANTED = [
     ("ojalgo-*.jar", True),            # PhyloFusion's NNLS/LP edge-weight fitting
     ("javafx-base-*-*.jar", True),     # properties, i.e. the option system
     ("javafx-graphics-*-*.jar", True), # javafx.concurrent and javafx.geometry.Point2D
+    # jloda.fx.window.NotificationManager extends a JavaFX control, and readers call it on
+    # their warning paths - NexmlReader does. Without this, reading certain files dies with
+    # NoClassDefFoundError: javafx/scene/control/Label. Found by the examples-corpus sweep.
+    ("javafx-controls-*-*.jar", True),
 ]
 
 

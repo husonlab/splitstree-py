@@ -19,6 +19,18 @@ for now algorithms are reached through their Java classes:
 
 from ._jvm import configure, is_started, jvm, silence_java_stderr, start
 from .blocks import Characters, Distances, Network, Split, Splits, Taxa, Trees
+from .io import (
+    detect,
+    input_formats,
+    output_formats,
+    read,
+    read_characters,
+    read_distances,
+    read_network,
+    read_splits,
+    read_trees,
+    write,
+)
 from .errors import (
     AlreadyStartedError,
     JarsNotFoundError,
@@ -36,6 +48,16 @@ __all__ = [
     "Split",
     "Trees",
     "Network",
+    "read",
+    "read_characters",
+    "read_distances",
+    "read_trees",
+    "read_splits",
+    "read_network",
+    "write",
+    "detect",
+    "input_formats",
+    "output_formats",
     "configure",
     "start",
     "is_started",
