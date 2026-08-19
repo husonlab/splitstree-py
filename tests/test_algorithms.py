@@ -130,15 +130,15 @@ def test_chaining_blocks_between_algorithms(data):
 # smoke test below rather than by reading, and each is a SplitsTree-side constraint
 # rather than a gap in this package. Reported to Daniel 2026-08-18.
 NEEDS_WORKFLOW = {
-    # These reach back through getNode() to find where their input came from - bootstrap
-    # needs the original characters to resample, min-spanning needs the source distances -
-    # so they need a workflow node, not just an input block.
-    "BootstrapSplits": "needs getNode().getOwner(): resamples the original characters",
-    "BootstrapTreeSplits": "needs getNode().getOwner(): resamples the original characters",
-    "BootstrapTree": "needs getNode().getOwner(): resamples the original characters",
-    "MedianJoining": "needs getNode().getPreferredParent()",
-    "MinSpanningNetwork": "needs getNode().getPreferredParent()",
-    "MinSpanningTree": "needs getNode().getPreferredParent()",
+    # The bootstraps need the original alignment AND the chain of algorithms between it and
+    # their input, so each replicate can be pushed through the same pipeline. That is more
+    # than an extra data block, so IUsesCharacters does not cover them; see 50_todo.md in
+    # splitstree6.
+    "BootstrapSplits": "needs the workflow: resamples the alignment and replays the pipeline",
+    "BootstrapTreeSplits": "needs the workflow: resamples the alignment and replays the pipeline",
+    "BootstrapTree": "needs the workflow: resamples the alignment and replays the pipeline",
+    # MedianJoining, MinSpanningNetwork and MinSpanningTree used to be here too. They now
+    # take the characters explicitly (IUsesCharacters) and run standalone.
 }
 
 NEEDS_EXTERNAL_PROGRAM = {

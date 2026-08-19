@@ -470,12 +470,15 @@ def hky85_distance(data, *, base_frequencies: object | None = None, prop_invaria
 
 
 class HammingDistance(Algorithm):
-    """Computes the Hamming distance, that is the number of differences between sequences
+    """Computes the Hamming distance, that is, the number of sites at which two sequences differ
 
     Characters -> Distances.
 
     Options:
-        handle_ambiguous_states: Choose how to handle ambiguous states (nucleotide data only)
+        match_ambiguity_codes: Do not count two compatible nucleotide ambiguity codes, such as Y
+        and C, as a difference (nucleotide data only)
+        match_gap_to_gap: Count a site at which both sequences have a gap as a match, rather
+        than leaving it out
 
     Cite: Hamming 1950
     """
@@ -483,19 +486,19 @@ class HammingDistance(Algorithm):
     _java_class = "splitstree6.algorithms.characters.characters2distances.HammingDistance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
-    _option_names = {"handle_ambiguous_states": "HandleAmbiguousStates"}
-    citation = 'Hamming 1950; Hamming, Richard W. Error detecting and error correcting codes. Bell System Technical Journal. 29 (2): 147–160. MR 0035935, 1950.'
+    _option_names = {"match_ambiguity_codes": "MatchAmbiguityCodes", "match_gap_to_gap": "MatchGapToGap"}
+    citation = 'Hamming 1950; Hamming, Richard W. Error detecting and error correcting codes. Bell System Technical Journal. 29 (2): 147-160. MR 0035935, 1950.'
 
-    def __init__(self, *, handle_ambiguous_states: Literal['Ignore', 'AverageStates', 'MatchStates'] | None = None) -> None:
-        super().__init__(handle_ambiguous_states=handle_ambiguous_states)
+    def __init__(self, *, match_ambiguity_codes: bool | None = None, match_gap_to_gap: bool | None = None) -> None:
+        super().__init__(match_ambiguity_codes=match_ambiguity_codes, match_gap_to_gap=match_gap_to_gap)
 
 
-def hamming_distance(data, *, handle_ambiguous_states: Literal['Ignore', 'AverageStates', 'MatchStates'] | None = None, progress: bool = False):
-    """Computes the Hamming distance, that is the number of differences between sequences
+def hamming_distance(data, *, match_ambiguity_codes: bool | None = None, match_gap_to_gap: bool | None = None, progress: bool = False):
+    """Computes the Hamming distance, that is, the number of sites at which two sequences differ
 
     See :class:`HammingDistance` for the options.
     """
-    return HammingDistance(handle_ambiguous_states=handle_ambiguous_states).apply(data, progress=progress)
+    return HammingDistance(match_ambiguity_codes=match_ambiguity_codes, match_gap_to_gap=match_gap_to_gap).apply(data, progress=progress)
 
 
 class JaccardDistance(Algorithm):
@@ -653,7 +656,10 @@ class PDistance(Algorithm):
     Characters -> Distances.
 
     Options:
-        handle_ambiguous_states: Choose how to handle ambiguous states (nucleotide data only)
+        match_ambiguity_codes: Do not count two compatible nucleotide ambiguity codes, such as Y
+        and C, as a difference (nucleotide data only)
+        match_gap_to_gap: Count a site at which both sequences have a gap as a match, rather
+        than leaving it out
 
     Cite: Hamming 1950
     """
@@ -661,19 +667,19 @@ class PDistance(Algorithm):
     _java_class = "splitstree6.algorithms.characters.characters2distances.PDistance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
-    _option_names = {"handle_ambiguous_states": "HandleAmbiguousStates"}
-    citation = 'Hamming 1950; Hamming, Richard W. Error detecting and error correcting codes. Bell System Technical Journal. 29 (2): 147–160. MR 0035935, 1950.'
+    _option_names = {"match_ambiguity_codes": "MatchAmbiguityCodes", "match_gap_to_gap": "MatchGapToGap"}
+    citation = 'Hamming 1950; Hamming, Richard W. Error detecting and error correcting codes. Bell System Technical Journal. 29 (2): 147-160. MR 0035935, 1950.'
 
-    def __init__(self, *, handle_ambiguous_states: Literal['Ignore', 'AverageStates', 'MatchStates'] | None = None) -> None:
-        super().__init__(handle_ambiguous_states=handle_ambiguous_states)
+    def __init__(self, *, match_ambiguity_codes: bool | None = None, match_gap_to_gap: bool | None = None) -> None:
+        super().__init__(match_ambiguity_codes=match_ambiguity_codes, match_gap_to_gap=match_gap_to_gap)
 
 
-def p_distance(data, *, handle_ambiguous_states: Literal['Ignore', 'AverageStates', 'MatchStates'] | None = None, progress: bool = False):
+def p_distance(data, *, match_ambiguity_codes: bool | None = None, match_gap_to_gap: bool | None = None, progress: bool = False):
     """Computes the normalized Hamming distance.
 
     See :class:`PDistance` for the options.
     """
-    return PDistance(handle_ambiguous_states=handle_ambiguous_states).apply(data, progress=progress)
+    return PDistance(match_ambiguity_codes=match_ambiguity_codes, match_gap_to_gap=match_gap_to_gap).apply(data, progress=progress)
 
 
 class ProteinMLDistance(Algorithm):
