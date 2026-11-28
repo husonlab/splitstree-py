@@ -1,0 +1,162 @@
+name: Tests
+
+# The jars are built once, from public SplitsTree and jloda sources, on Linux - so the
+# JavaFX jars inside are Linux ones - and then used unchanged on all three platforms. That
+# is the claim the package makes (one py3-none-any wheel serves every platform, because no
+# JavaFX native is ever needed), and this workflow is what tests it.
+
+on:
+  push:
+    branches: ['**']        # branches only: a tag push must not start a test run
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      splitstree6-ref:
+        description: 'splitstree6 branch, tag or commit to build the jars from'
+        default: 'main'
+      jloda3-ref:
+        description: 'jloda3 branch, tag or commit'
+        default: 'main'
+  schedule:
+    - cron: '17 4 * * 1'    # Mondays: notice a renamed option the week it happens
+
+jobs:
+  jars:
+    name: Build the SplitsTree jars
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: husonlab/jloda3
+          ref: ${{ github.event.inputs.jloda3-ref || 'main' }}
+          path: _build/jloda3
+      - uses: actions/checkout@v4
+        with:
+          repository: husonlab/splitstree6
+          ref: ${{ github.event.inputs.splitstree6-ref || 'main' }}
+          path: _build/splitstree6
+          fetch-depth: 0          # git describe needs the release tags
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install jloda3
+        run: mvn -B -q -DskipTests install
+        working-directory: _build/jloda3
+      - name: Build splitstree6
+        run: mvn -B -q -DskipTests package
+        working-directory: _build/splitstree6
+      - name: Copy the jars into the package
+        run: python tools/sync_jars.py _build/splitstree6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: splitstree/jars
+          retention-days: 7
+
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}, Java ${{ matrix.java }}
+    needs: jars
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.9', '3.13']
+        java: ['21']
+        include:
+          - os: ubuntu-latest      # the oldest Java the jars are compiled for
+            python: '3.12'
+            java: '17'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: splitstree/jars
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - run: python -m pip install -e ".[dev]"
+      - name: Which JVM, which SplitsTree
+        run: python -c "import splitstree as st; st.start(); print(st.jvm()); print(st.splitstree_version())"
+      - run: python -m pytest -q
+      - name: Run the examples
+        shell: bash
+        env:
+          MPLBACKEND: Agg
+        run: |
+          for f in examples/[0-9]*.py; do echo "== $f"; python "$f" || exit 1; done
+
+  wheel:
+    name: Build and install the wheel
+    needs: jars
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: splitstree/jars
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - name: Install the wheel into a clean environment and use it
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/clean/bin/python -c "
+          import splitstree as st
+          print(st.splitstree_version())
+          s = st.neighbor_net(st.hamming_distance(st.datasets.load('primates')))
+          print(s)
+          assert len(s) > 0
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  drift:
+    name: Has SplitsTree's algorithm surface changed?
+    needs: jars
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: splitstree/jars
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python -m pip install -e .
+      - run: python tools/generate.py
+      - name: The generated surface must match the checked-in one
+        run: |
+          if ! git diff --exit-code --stat splitstree/algorithms.py; then
+            echo "::error::SplitsTree's algorithms or options changed. Run tools/generate.py, review the diff and commit it."
+            git diff splitstree/algorithms.py | head -200
+            exit 1
+          fi

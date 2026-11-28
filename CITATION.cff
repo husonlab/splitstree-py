@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: >-
+  If you use this package, please cite the SplitsTree App, and the methods you used:
+  splitstree.methods(result) lists them with their references.
+title: "splitstree: the SplitsTree algorithms from Python"
+type: software
+authors:
+  - family-names: Huson
+    given-names: Daniel H.
+license: GPL-3.0-or-later
+repository-code: "https://github.com/husonlab/splitstree-py"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Huson
+      given-names: Daniel H.
+    - family-names: Bryant
+      given-names: David
+  title: "The SplitsTree App: interactive analysis and visualization using phylogenetic trees and networks"
+  journal: "Nature Methods"
+  volume: 21
+  issue: 10
+  start: 1773
+  end: 1774
+  year: 2024

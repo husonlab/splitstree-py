@@ -47,7 +47,10 @@ Every algorithm appears twice: as a class carrying its options, and as a snake_c
 function for the common case of running it once.
 
     splits = st.neighbor_net(distances)
-    splits = st.NeighborNet(inference_algorithm="GradientProjection")(distances)
+    splits = st.NeighborNet(inference_algorithm="SplitsTree4")(distances)
+
+An option left at None takes SplitsTree's own default, which each docstring states.
+``st.list_algorithms("distances")`` lists what applies to what.
 
 The options, their defaults, their legal values and their descriptions all come from
 the Java classes, so they cannot drift from what SplitsTree actually does.
@@ -55,23 +58,43 @@ the Java classes, so they cannot drift from what SplitsTree actually does.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Sequence
 
 from ._algorithm import Algorithm
+from ._bootstrap import BootstrapAlgorithm
 
 __all__ = [
 '''
+
+# The bootstraps are not functions of their input: they resample the original alignment and
+# replay the pipeline that produced that input, so they take two arguments no other algorithm
+# takes and stand on their own base class. Everything else about them - options, docs,
+# citation - is generated exactly as usual.
+SPECIAL = {
+    "BootstrapSplits": "BootstrapAlgorithm",
+    "BootstrapTreeSplits": "BootstrapAlgorithm",
+    "BootstrapTree": "BootstrapAlgorithm",
+}
+
+# what those two arguments look like in a generated signature, and how they are passed on
+EXTRA_PARAMS = ", characters=None, pipeline=None"
+EXTRA_ARGS = "characters=characters, pipeline=pipeline, "
 
 
 def snake(name: str) -> str:
     """CamelCase -> snake_case, keeping acronyms readable.
 
     NeighborNet -> neighbor_net, UPGMA -> upgma, BioNJ -> bio_nj,
-    TN93Distance -> tn93_distance, PDistance -> p_distance.
+    TN93Distance -> tn93_distance, PDistance -> p_distance, K2PDistance -> k2p_distance,
+    UseML_Distances -> use_ml_distances.
+
+    A digit does not start a new word (K2P is one token, not k2_p), and a Java
+    underscore next to a word boundary does not become a double one.
     """
     s = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
-    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
-    return s.lower()
+    s = re.sub(r"([a-z])([A-Z])", r"\1_\2", s)
+    s = re.sub(r"_+", "_", s)
+    return s.lower().strip("_")
 
 
 def scan():
@@ -81,7 +104,7 @@ def scan():
     from java.lang.reflect import Modifier
     from java.util.jar import JarFile
     from splitstree6.algorithms import IExperimental
-    from splitstree6.options import Option
+    from splitstree6.options import Option, OptionDefaults
     from splitstree6.workflow import Algorithm as JAlgorithm, DataLoader, DataTaxaFilter
 
     jars = glob.glob(os.path.join(os.path.dirname(st.__file__), "jars", "*.jar"))
@@ -102,6 +125,15 @@ def scan():
             alg = clazz.getConstructor().newInstance()
         except Exception:                                     # noqa: BLE001
             continue
+        # The defaults written into the generated docs must be SplitsTree's own, never a
+        # user's: the application can store per-algorithm defaults in its preferences
+        # ("Remember Settings", 6.11.0). They apply only in the GUI and only once
+        # ProgramProperties has loaded the preferences file, which nothing here does -
+        # but a generator that silently published one user's settings would be bad
+        # enough to be worth this check.
+        if OptionDefaults.hasUserDefaults(alg):
+            raise SystemExit(f"error: {clazz.getName()} has user defaults loaded; "
+                             f"the generator must see SplitsTree's built-in defaults")
 
         to_class = str(alg.getToClass().getSimpleName())
         # Loaders are replaced by read_*, taxa filters by ordinary subsetting, and the
@@ -117,11 +149,18 @@ def scan():
                 continue                                       # hidden from users on purpose
             legal = opt.getLegalValues()
             value = opt.getProperty().getValue()
+            kind = str(opt.getOptionValueType())
+            if value is None:
+                shown = None
+            elif kind in ("intArray", "doubleArray", "doubleSquareMatrix", "stringArray"):
+                shown = _array_default(kind, value)
+            else:
+                shown = str(value)
             options.append({
                 "java": jname,
                 "py": snake(jname),
-                "type": str(opt.getOptionValueType()),
-                "default": None if value is None else str(value),
+                "type": kind,
+                "default": shown,
                 "legal": [str(v) for v in legal] if legal is not None else None,
                 "doc": str(opt.getToolTipText() or "").strip(),
             })
@@ -139,6 +178,15 @@ def scan():
         })
     _disambiguate(found)
     return sorted(found, key=lambda a: (a["from"], a["to"], a["name"]))
+
+
+def _array_default(kind: str, value) -> str:
+    """A readable default for an array-valued option, as Python would write it."""
+    if kind == "doubleSquareMatrix":
+        return "[" + ", ".join("[" + ", ".join(f"{float(x):g}" for x in row) + "]" for row in value) + "]"
+    if kind == "stringArray":
+        return repr([str(x) for x in value])
+    return "[" + ", ".join(f"{x:g}" if isinstance(x, float) else str(x) for x in value) + "]"
 
 
 def _disambiguate(algorithms) -> None:
@@ -169,7 +217,10 @@ def annotation(opt) -> str:
     if opt["legal"]:
         return literal(opt["legal"])
     return {"Integer": "int", "Double": "float", "Float": "float",
-            "Boolean": "bool", "String": "str"}.get(opt["type"], "object")
+            "Boolean": "bool", "String": "str",
+            "intArray": "Sequence[int]", "doubleArray": "Sequence[float]",
+            "doubleSquareMatrix": "Sequence[Sequence[float]]",
+            "stringArray": "Sequence[str]"}.get(opt["type"], "object")
 
 
 def default_literal(opt) -> str:
@@ -193,12 +244,14 @@ def default_literal(opt) -> str:
     return repr(d)
 
 
-def wrap(text: str, indent: str, width: int = 96) -> list[str]:
+def wrap(text: str, indent: str, width: int = 96, hang: str = "    ") -> list[str]:
+    """Wrap one option's text, continuation lines hanging under the first."""
     import textwrap
     out = []
     for para in text.split("\n"):
-        out += textwrap.wrap(para, width=width - len(indent)) or [""]
-    return [indent + line if line else "" for line in out]
+        out += textwrap.wrap(para, width=width, initial_indent=indent,
+                             subsequent_indent=indent + hang) or [""]
+    return out
 
 
 def emit(algorithms) -> str:
@@ -218,14 +271,15 @@ def emit(algorithms) -> str:
         if a["options"]:
             cls_doc += ["", "    Options:"]
             for o in a["options"]:
-                doc = o["doc"] or o["java"]
-                cls_doc += wrap(f"{o['py']}: {doc}", "        ")
+                doc = (o["doc"] or o["java"]).rstrip(".")
+                default = "" if o["default"] in (None, "") else f" (default: {o['default']})"
+                cls_doc += wrap(f"{o['py']}: {doc}{default}", "        ")
         if a["citation"]:
             short = a["citation"].split(";")[0].strip()
             cls_doc += ["", f"    Cite: {short}"]
         cls_doc.append('    """')
 
-        lines.append(f"class {a['name']}(Algorithm):\n")
+        lines.append(f"class {a['name']}({SPECIAL.get(a['name'], 'Algorithm')}):\n")
         lines.append("\n".join(cls_doc) + "\n\n")
         lines.append(f'    _java_class = "{a["java_class"]}"\n')
         lines.append(f'    _from_block = "{a["from"]}"\n')
@@ -243,16 +297,78 @@ def emit(algorithms) -> str:
             lines.append("        super().__init__()\n")
         lines.append("\n\n")
 
-        fn_params = "".join(
+        special = a["name"] in SPECIAL
+        fn_params = (EXTRA_PARAMS if special else "") + "".join(
             f", {o['py']}: {annotation(o)} | None = None" for o in a["options"])
         lines.append(f"def {a['py']}(data, *{fn_params}, progress: bool = False):\n")
         lines.append(f'    """{a["doc"] or a["name"]}\n\n')
         lines.append(f"    See :class:`{a['name']}` for the options.\n")
+        if special:
+            lines.append("\n    Needs the alignment it started from and the pipeline that produced\n")
+            lines.append("    ``data``; see :class:`~splitstree._bootstrap.BootstrapAlgorithm`.\n")
         lines.append('    """\n')
         passed = ", ".join(f"{o['py']}={o['py']}" for o in a["options"])
-        lines.append(f"    return {a['name']}({passed}).apply(data, progress=progress)\n\n\n")
+        extra = EXTRA_ARGS if special else ""
+        lines.append(f"    return {a['name']}({passed}).apply(data, {extra}progress=progress)\n\n\n")
 
     return "".join(lines).rstrip() + "\n"
+
+
+_KIND_NAMES = {"CharactersBlock": "characters", "DistancesBlock": "distances",
+               "SplitsBlock": "splits", "TreesBlock": "trees", "NetworkBlock": "network",
+               "ReportBlock": "report", "GenomesBlock": "genomes"}
+
+
+def emit_docs(algorithms, version: str) -> str:
+    """docs/algorithms.md: every algorithm, its options with defaults, and its citation."""
+    def esc(text: str) -> str:
+        return text.replace("|", "\\|").replace("\n", " ")
+
+    order = ["CharactersBlock", "DistancesBlock", "SplitsBlock", "TreesBlock", "NetworkBlock",
+             "GenomesBlock"]
+    out = ["# Algorithm reference", "",
+           f"Generated by `tools/generate.py` from SplitsTree {version}; do not edit by hand.",
+           f"{len(algorithms)} algorithms, {sum(len(a['options']) for a in algorithms)} options.",
+           "",
+           "Each algorithm is a function, `st.<function>(data, **options)`, and a class of the "
+           "Java name carrying the same options, `st.<Class>(**options)(data)`. An option "
+           "that is not given takes the default shown. `st.list_algorithms()` lists them from "
+           "Python, `help(st.<Class>)` shows one.", ""]
+    for source in order:
+        group = [a for a in algorithms if a["from"] == source]
+        if not group:
+            continue
+        out += [f"## From {_KIND_NAMES[source]}", ""]
+        out += ["| function | gives | description |", "|---|---|---|"]
+        for a in group:
+            out.append(f"| [`{a['py']}`](#{a['py']}) | {_KIND_NAMES.get(a['to'], a['to'])} "
+                       f"| {esc(a['doc'] or a['name'])} |")
+        out.append("")
+        for a in group:
+            out += [f"### `{a['py']}`", "",
+                    f"`st.{a['py']}(data, ...)` · `st.{a['name']}(...)` · "
+                    f"{_KIND_NAMES[a['from']]} → {_KIND_NAMES.get(a['to'], a['to'])}"
+                    + (" · **experimental**" if a["experimental"] else ""), "",
+                    esc(a["doc"] or a["name"]), ""]
+            if a["name"] in SPECIAL:
+                out += ["Resamples the alignment the input was computed from and replays the "
+                        "pipeline that produced it; both come from the input's history, or "
+                        "can be given as `characters=` and `pipeline=`.", ""]
+            if a["options"]:
+                out += ["| option | values | default | description |", "|---|---|---|---|"]
+                for o in a["options"]:
+                    values = (" \\| ".join(f"`{v}`" for v in o["legal"]) if o["legal"]
+                              else annotation(o).replace("|", "\\|"))
+                    default = "" if o["default"] in (None, "") else f"`{esc(o['default'])}`"
+                    out.append(f"| `{o['py']}` | {values} | {default} | {esc(o['doc'] or '')} |")
+                out.append("")
+            if a["citation"]:
+                tokens = [t.strip() for t in a["citation"].split(";")]
+                refs = [f"{tokens[i]}: {tokens[i + 1]}" for i in range(0, len(tokens) - 1, 2)]
+                out += ["Cite: " + "; ".join(esc(r) for r in refs), ""]
+            else:
+                out += ["*No citation recorded in SplitsTree.*", ""]
+    return "\n".join(out).rstrip() + "\n"
 
 
 def main() -> int:
@@ -293,6 +409,11 @@ def main() -> int:
         print(f"       written to {bad}; {args.out.name} left alone", file=sys.stderr)
         return 1
     args.out.write_text(source)
+    version = str(st.splitstree_version())
+    docs = Path(__file__).resolve().parent.parent / "docs" / "algorithms.md"
+    docs.parent.mkdir(exist_ok=True)
+    docs.write_text(emit_docs(algorithms, version))
+    print(f"reference -> {docs}")
     n_opts = sum(len(a["options"]) for a in algorithms)
     print(f"{len(algorithms)} algorithms, {n_opts} exposed options -> {args.out}")
     for kind in sorted({a["to"] for a in algorithms}):

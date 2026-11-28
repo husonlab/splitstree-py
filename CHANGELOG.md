@@ -1,0 +1,48 @@
+# Changelog
+
+## Unreleased
+
+Against SplitsTree 6.11.0 (the jars of 6.11.0-2-g284f6249).
+
+### Carried over from SplitsTree 6.11.0
+- Regenerated against 6.11.0: new `ShaveFilter`; F84 gains `ts_tv_ratio`; GTR gains
+  `base_frequencies` and `set_base_frequencies`; NeighborNet's `inference_algorithm` is
+  now `ActiveSet` or `SplitsTree4` (GradientProjection and APGD were removed); ten
+  corrected citations. Many default answers changed in 6.11.0 on purpose (see its release
+  notes); the golden answers record the new ones.
+- `write()` asks for a complete Nexus file the way 6.11.0 expects. The prepend-taxa flag is
+  now set by SplitsTree on every write, and the old workaround stopped working.
+- `splitstree_version()` reports the SplitsTree release (`6.11.0`), recorded by
+  `tools/sync_jars.py`, rather than the Maven version `1.0.0-SNAPSHOT`. Java is told the
+  same, so `Version.VERSION` agrees.
+
+### New
+- Drawing: `.plot()` and `.layout()` on splits (outline and split network), trees and
+  rooted networks (rectangular, circular, radial, triangular), and networks, with
+  SplitsTree's own coordinates.
+- History: every result records how it was made; `st.methods()` writes SplitsTree's
+  methods text with references; `st.citations()`, `st.history()`.
+- The bootstraps find their alignment and pipeline in the input's history.
+- `st.datasets`: nine bundled example datasets.
+- `st.list_algorithms()`, with filtering by input and output.
+- Conversions: pandas, networkx (with the mutated sites on haplotype-network edges), dicts,
+  Biopython; `subset()`; `Splits.to_matrix()`.
+- Options that hold vectors and matrices (base frequencies, rate matrices, outgroups).
+- The algorithm reference `docs/algorithms.md`, generated with the code; the user guide;
+  eight examples; a tutorial notebook.
+
+### Fixed
+- On macOS, JVM discovery offered only the newest JDK, whatever its architecture
+  (`java_home -a` does not filter); it now considers every installed JDK.
+- An input problem SplitsTree reports (an `IOException`) is now a `SplitsTreeError` with
+  SplitsTree's message, not a raw Java exception.
+- `Trees` built from Newick now set `rooted`, `reticulated` and `partial` as the Newick
+  reader does, so `lsa_tree` and `cluster_network` accept them.
+- Networks get the type the workflow would give them (`stampNetworkType`), and
+  `min_spanning_network` gets the sequences behind its distances, as in the GUI.
+- Apple's `/usr/bin/python3` is refused with an explanation instead of crashing in the JVM.
+- Names: `k2p_distance` (was `k2_p_distance`), `use_ml_distances` (was `use_ml__distances`).
+
+### Tests
+- About 530 tests: every algorithm must run on some canonical input; 37 recorded answers;
+  the examples and the notebook run; CI on Linux, macOS and Windows.

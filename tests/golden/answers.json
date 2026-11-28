@@ -1,0 +1,323 @@
+{
+ "answers": {
+  "algae/log_det": {
+   "digest": "e418b5dbc3119f4f",
+   "kind": "distances",
+   "max": 0.179308,
+   "n": 8,
+   "sum": 7.122407
+  },
+  "algae/neighbor_net": {
+   "compatibility": "circular",
+   "digest": "c628e5b0ff8b7317",
+   "fit": 99.956749,
+   "kind": "splits",
+   "n": 19,
+   "total_weight": 347.779172
+  },
+  "buttercups/neighbor_net": {
+   "compatibility": "circular",
+   "digest": "81ab3f503833810f",
+   "fit": 99.858116,
+   "kind": "splits",
+   "n": 323,
+   "total_weight": 446.981368
+  },
+  "cardona/lsa_tree": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((t1,((t2,(t3)g)e)c)a,((t7)d,t8)b,(t4)Y:1,(((t5)h,t6)f)X:1)r;"
+   ],
+   "reticulated": false,
+   "rooted": true
+  },
+  "cichlids/phylo_fusion": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((((((((('Neolamprologus leloupi':0.99999999,('Neolamprologus caudopunctatus':0.66666666,'Lamprologus lemairii':0.99999997):0.66666666):0.99999997,('Lamprologus meleagris':0.66666666,((('Lamprologus speciosus':0.99999999,'Neolamprologus wauthioni':0.99999997):0,('Hybrid 1.1 Hybrid 2.1 Hybrid 2.2':0.99999997,('Neolamprologus brevis':0.99999997)##H2:0.00000003):0.99999997):0.99999999)#H1:0,(('Lamprologus ocellatus':0.99999994,((('Altolamprologus calvus':0.99999999,('Altolamprologus sp. shell':0.99999999,'Altolamprologus compressiceps':0.99999999):0.99999999):0.99999997)##H4:0.00000003,('Lamprologus cailipterus':0.99999997,'Noalamprologus wauthioni':0.99999997,'Noalamprologus fascratus':0.99999997):0.99999997):0.99999997):0.00000009)#H3:0):0.66666666,((((((('Lepidiolamprologus sp. meeli-boulengeri':0.66666666,('Lepidiolamprologus meeli':0)##H5:0.99999997):0.66666666,'Lepidiolamprologus attenuatus':0.99999999):0.99999997,(('Lepidiolamprologus hecqui':0.5,##H5:0.99999997):0.5,'Lepidiolamprologus boulengeri':0.99999997):0.5):0.99999997,('Lepidiolamprologus profundicola':0.66666666,'Lepidiolamprologus sp. nov.':0.99999997):0.66666666):0.99999997,'Lepidiolamprologus elongatus':0.99999999):0.99999999,'Lamprologus lemainii':0.99999997):0,##H3:0.99999988):0.99999999):0.99999997,'Neolamprologus multifasciatus':0.99999999):0,(('Hybrid 1.2':0.99999997,(('Neolamprologus calliurus':0.99999994,#H2:0):0.00000009)#H6:0):0.99999997,#H1:0):0.99999997):0.99999997,'Neolamprologus similis':0.99999999,('Lamprologus omatipinnis':0.99999999,('Lamprologus kungweensis':0.99999997,('Lamprologus signatus':0.5,'Lamprologus laparogramma':0.99999997):0.5):0.5):0.99999999):0,#H4:0,'Lamprologus callipterus':0.99999997,'Neolamprologus fasciatus':0.99999997):0.73749999,('Variabilichromis moorii':0.74999999,('Julidochromis ornatus':0.99999999,'Telmatochromis vittatus':0.99999999):0.99999997):0.025):0,##H6:0.99999988):0);"
+   ],
+   "reticulated": true,
+   "rooted": true
+  },
+  "dolphins/median_joining": {
+   "edges": 40,
+   "kind": "network",
+   "nodes": 41,
+   "total_weight": 71.0,
+   "type": "HaplotypeNetwork"
+  },
+  "dolphins/min_spanning_network": {
+   "edges": 39,
+   "kind": "network",
+   "nodes": 36,
+   "total_weight": 100.0,
+   "type": "DistanceNetwork"
+  },
+  "dolphins_binary/binary_to_splits": {
+   "compatibility": "incompatible",
+   "digest": "8826c02f4653da3c",
+   "fit": -1.0,
+   "kind": "splits",
+   "n": 63,
+   "total_weight": 60.0
+  },
+  "dolphins_binary/jaccard": {
+   "digest": "f65aa4c866a34483",
+   "kind": "distances",
+   "max": 1.0,
+   "n": 36,
+   "sum": 1085.806177
+  },
+  "popart/median_joining": {
+   "edges": 15,
+   "kind": "network",
+   "nodes": 12,
+   "total_weight": 20.0,
+   "type": "HaplotypeNetwork"
+  },
+  "primates/bio_nj": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((((((Lemur_catta:104.04748286,Tarsius_syrichta:120.95251714):34.20893475,Saimiri_sciureus:123.79913004):16.95368766,(((Macaca_fuscata:15.25,M._mulatta:16.75):18.57118056,M._fascicularis:44.27647569):17.07704515,M._sylvanus:54.16881251):57.14699166):24.64552451,Hylobates:81.74345236):10.8846623,Pongo:74.75622932):27.62711619,(Homo_sapiens:37.77202461,Pan:42.22797539):7.64477103,Gorilla:46.42362645);"
+   ],
+   "reticulated": false,
+   "rooted": true
+  },
+  "primates/bootstrap_tree_splits": {
+   "compatibility": "compatible",
+   "confidence_digest": "761af7842c354399",
+   "digest": "cf3b42bc8c61b044",
+   "fit": -1.0,
+   "kind": "splits",
+   "n": 21,
+   "total_weight": 982.404443
+  },
+  "primates/buneman_tree": {
+   "compatibility": "compatible",
+   "digest": "f3977815bbb1ebc7",
+   "fit": 74.146255,
+   "kind": "splits",
+   "n": 21,
+   "total_weight": 794.5
+  },
+  "primates/delta_score": {
+   "kind": "report",
+   "numbers": [
+    "0.137400",
+    "0.003304",
+    "12",
+    "1",
+    "0.130340",
+    "0.003672",
+    "2",
+    "0.155430",
+    "0.004522",
+    "3",
+    "0.113680",
+    "0.002321",
+    "4",
+    "0.131510",
+    "0.002684",
+    "5",
+    "0.144230",
+    "0.003093",
+    "6",
+    "0.149060",
+    "0.002522",
+    "7",
+    "0.120360",
+    "0.003193",
+    "8",
+    "0.117420",
+    "0.003002",
+    "9",
+    "0.137820",
+    "0.003689",
+    "10",
+    "0.124920",
+    "0.003197",
+    "11",
+    "0.175690",
+    "0.004101",
+    "12",
+    "0.148100",
+    "0.003657"
+   ]
+  },
+  "primates/f84": {
+   "digest": "dd1d3ca69ba94144",
+   "kind": "distances",
+   "max": 0.427756,
+   "n": 12,
+   "sum": 40.248946
+  },
+  "primates/greedy_tree": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((Lemur_catta:97.49998301,Tarsius_syrichta:121.16665448):17.89263157,((((((Pan:41.00003277,Homo_sapiens:35.50001815):8.49997641,Gorilla:43.59135995):24.92788672,Pongo:71.97595477):8.65625334,Hylobates:79.99996269):20.05000709,(((M._mulatta:16.10000124,Macaca_fuscata:11.99997991):17.54376677,M._fascicularis:38.37499952):17.31248817,M._sylvanus:51.06249441):54.9519297):14.70831414,Saimiri_sciureus:118.83329431):13.71155452);"
+   ],
+   "reticulated": false,
+   "rooted": true
+  },
+  "primates/gtr": {
+   "digest": "9c0009aba9b51d97",
+   "kind": "distances",
+   "max": 0.445236,
+   "n": 12,
+   "sum": 41.654941
+  },
+  "primates/hamming": {
+   "digest": "6c2b19982208cc55",
+   "kind": "distances",
+   "max": 288.0,
+   "n": 12,
+   "sum": 28580.0
+  },
+  "primates/hky85": {
+   "digest": "cadd70728c6e0e17",
+   "kind": "distances",
+   "max": 0.447109,
+   "n": 12,
+   "sum": 40.797463
+  },
+  "primates/jukes_cantor": {
+   "digest": "727d591818ad1e75",
+   "kind": "distances",
+   "max": 0.41846,
+   "n": 12,
+   "sum": 39.252127
+  },
+  "primates/k2p": {
+   "digest": "dd1d3ca69ba94144",
+   "kind": "distances",
+   "max": 0.427756,
+   "n": 12,
+   "sum": 40.248946
+  },
+  "primates/log_det": {
+   "digest": "29741205463836c7",
+   "kind": "distances",
+   "max": 0.415131,
+   "n": 12,
+   "sum": 39.544044
+  },
+  "primates/neighbor_net": {
+   "compatibility": "circular",
+   "digest": "c700346939c9402f",
+   "fit": 99.967293,
+   "kind": "splits",
+   "n": 35,
+   "total_weight": 956.719832
+  },
+  "primates/neighbor_net_st4": {
+   "compatibility": "circular",
+   "digest": "c2146093f181feb8",
+   "fit": 99.967148,
+   "kind": "splits",
+   "n": 35,
+   "total_weight": 957.196083
+  },
+  "primates/nj": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "(((((((Lemur_catta:104.05357143,Tarsius_syrichta:120.94642857):34.47916667,Saimiri_sciureus:124.02083333):16.6,(((Macaca_fuscata:15.25,M._mulatta:16.75):18.63888889,M._fascicularis:44.36111111):16.484375,M._sylvanus:53.515625):58.275):24.359375,Hylobates:81.515625):11.17708333,Pongo:74.88541667):27.6875,Gorilla:46.71875):7.28125,Homo_sapiens:37.703125,Pan:42.296875);"
+   ],
+   "reticulated": false,
+   "rooted": true
+  },
+  "primates/p_distance": {
+   "digest": "9b4f08a07e375869",
+   "kind": "distances",
+   "max": 0.320713,
+   "n": 12,
+   "sum": 31.826281
+  },
+  "primates/parsimony_splits": {
+   "compatibility": "compatible",
+   "digest": "0d8d3f142ac976a8",
+   "fit": -1.0,
+   "kind": "splits",
+   "n": 20,
+   "total_weight": 634.0
+  },
+  "primates/phi_test": {
+   "kind": "report",
+   "numbers": [
+    "0.542"
+   ]
+  },
+  "primates/split_decomposition": {
+   "compatibility": "circular",
+   "digest": "2b933eaf8c6ff54e",
+   "fit": 81.62001,
+   "kind": "splits",
+   "n": 24,
+   "total_weight": 836.5
+  },
+  "primates/tn93": {
+   "digest": "2d780f323996d95d",
+   "kind": "distances",
+   "max": 0.441764,
+   "n": 12,
+   "sum": 41.554288
+  },
+  "primates/upgma": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((Lemur_catta:112.5,Tarsius_syrichta:112.5):23.75,((((((Homo_sapiens:40,Pan:40):7,Gorilla:47):27.83333333,Pongo:74.83333333):8.91666667,Hylobates:83.75):26.875,(((Macaca_fuscata:16,M._mulatta:16):23.5,M._fascicularis:39.5):15.16666667,M._sylvanus:54.66666667):55.95833333):16.31944444,Saimiri_sciureus:126.94444444):9.30555556);"
+   ],
+   "reticulated": false,
+   "rooted": true
+  },
+  "six_trees/average_distances": {
+   "digest": "2978b307d01f0731",
+   "kind": "distances",
+   "max": 4.833333,
+   "n": 6,
+   "sum": 110.0
+  },
+  "six_trees/cluster_network": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((((((t1:6)#H1:0,(t3:6)#H2:0):2,((#H1:0,(t2:6)#H4:0):2)#H3:0):3,(((t5:6,t6:6):6,#H4:0):1)#H5:0):3,((#H5:0,(t4:6)#H6:0):1,((#H1:0,#H6:0):1,#H3:0):2):2):6,(#H4:0,#H2:0):1);"
+   ],
+   "reticulated": true,
+   "rooted": true
+  },
+  "six_trees/consensus_network": {
+   "compatibility": "circular",
+   "confidence_digest": "ea09586b402c3145",
+   "digest": "e6aae2220c382e05",
+   "fit": 94.444443,
+   "kind": "splits",
+   "n": 11,
+   "total_weight": 51.0
+  },
+  "six_trees/consensus_tree": {
+   "kind": "trees",
+   "n": 1,
+   "newick": [
+    "((t1:1,t4:1,t3:1,t2:1):0.5,(t6:1,t5:1):0.5);"
+   ],
+   "reticulated": false,
+   "rooted": true
+  },
+  "six_trees/super_network": {
+   "compatibility": "compatible",
+   "confidence_digest": "53d53ebd4e83e779",
+   "digest": "c8b6d3b930609cf8",
+   "fit": 77.777779,
+   "kind": "splits",
+   "n": 7,
+   "total_weight": 0.777778
+  }
+ },
+ "splitstree": "6.11.0-2-g284f6249"
+}

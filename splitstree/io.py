@@ -1,8 +1,8 @@
 """Reading and writing files.
 
-SplitsTree knows 31 readers and 44 writers between them, and which ones exist is
-asked of Java rather than hard-coded here: a format added to SplitsTree shows up in
-:func:`input_formats` without this file changing.
+Which readers and writers exist is asked of Java rather than hard-coded here - 18
+readers and 31 writers in SplitsTree 6.11.0 - so a format added to SplitsTree shows up
+in :func:`input_formats` without this file changing.
 
 Reading auto-detects both the kind of data and the file format, so ``read()`` returns
 a :class:`~splitstree.blocks.Characters`, :class:`~splitstree.blocks.Distances`,
@@ -18,6 +18,7 @@ from pathlib import Path
 from ._jvm import start
 from .blocks import Characters, Distances, Network, Splits, Taxa, Trees
 from .errors import SplitsTreeError
+from .provenance import Step
 
 UNKNOWN = "Unknown"
 
@@ -124,7 +125,9 @@ def read(path, *, format: str | None = None, progress: bool = False):
 
     pair = Importer.apply(ProgressPercentage() if progress else ProgressSilent(), reader, str(p))
     taxa = Taxa(_block=pair.getFirst())
-    return wrap(pair.getSecond(), taxa)
+    block = wrap(pair.getSecond(), taxa)
+    block._step = Step(path=str(p))
+    return block
 
 
 def _typed(path, expected, name, **kw):
@@ -188,7 +191,8 @@ def write(block, path, *, format: str | None = None, prepend_taxa: bool = True) 
     anyone assembling one by hand.
     """
     start()
-    from java.io import BufferedWriter, FileWriter
+    from java.io import BufferedWriter, FileOutputStream, OutputStreamWriter
+    from java.nio.charset import StandardCharsets
 
     _, exporter = _managers()
     p = Path(path).expanduser()
@@ -202,21 +206,18 @@ def write(block, path, *, format: str | None = None, prepend_taxa: bool = True) 
             f"Available for this block: {', '.join(available)}"
         )
 
-    # Set the flag on the writer ourselves rather than going through ExportManager's
-    # "NexusWithTaxa" pseudo-name. That name sets optionPrependTaxa on the shared writer
-    # instance and never clears it, so a later plain-Nexus write in the same process
-    # silently keeps prepending taxa. Setting it explicitly each time is immune to that.
-    if format == "Nexus":
-        writer = exporter.getExporterByName(block._block.getClass(), "Nexus")
-        if writer is not None and hasattr(writer, "optionPrependTaxaProperty"):
-            writer.optionPrependTaxaProperty().set(bool(prepend_taxa))
+    # "NexusWithTaxa" is ExportManager's name for a complete Nexus file. Since SplitsTree
+    # 6.11.0 write() sets the shared writer's prepend flag on every call, either way; up to
+    # then it set it and never cleared it, and this function set the flag by hand instead.
+    # Setting it by hand no longer works - write() overrides it - so the name is the way.
+    java_format = "NexusWithTaxa" if format == "Nexus" and prepend_taxa else format
 
     p.parent.mkdir(parents=True, exist_ok=True)
     # the Writer overload deliberately: exportFile(String, ...) also touches
     # RecentFilesManager and NotificationManager, which are desktop-application state
-    w = BufferedWriter(FileWriter(str(p)))
+    w = BufferedWriter(OutputStreamWriter(FileOutputStream(str(p)), StandardCharsets.UTF_8))
     try:
-        exporter.write(block.taxa._block, block._block, format, w)
+        exporter.write(block.taxa._block, block._block, java_format, w)
     finally:
         w.close()
     return p

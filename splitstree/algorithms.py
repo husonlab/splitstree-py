@@ -6,7 +6,10 @@ Every algorithm appears twice: as a class carrying its options, and as a snake_c
 function for the common case of running it once.
 
     splits = st.neighbor_net(distances)
-    splits = st.NeighborNet(inference_algorithm="GradientProjection")(distances)
+    splits = st.NeighborNet(inference_algorithm="SplitsTree4")(distances)
+
+An option left at None takes SplitsTree's own default, which each docstring states.
+``st.list_algorithms("distances")`` lists what applies to what.
 
 The options, their defaults, their legal values and their descriptions all come from
 the Java classes, so they cannot drift from what SplitsTree actually does.
@@ -14,9 +17,10 @@ the Java classes, so they cannot drift from what SplitsTree actually does.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Sequence
 
 from ._algorithm import Algorithm
+from ._bootstrap import BootstrapAlgorithm
 
 __all__ = [
     "CharactersFilter",
@@ -44,7 +48,7 @@ __all__ = [
     "JukesCantorDistance",
     "jukes_cantor_distance",
     "K2PDistance",
-    "k2_p_distance",
+    "k2p_distance",
     "LogDet",
     "log_det",
     "NeiLiRestrictionDistance",
@@ -97,6 +101,8 @@ __all__ = [
     "upgma",
     "Mash",
     "mash",
+    "ShaveFilter",
+    "shave_filter",
     "StretchFilter",
     "stretch_filter",
     "IncompatibilityScore",
@@ -199,13 +205,13 @@ class CharactersFilter(Algorithm):
     Characters -> Characters.
 
     Options:
-        exclude_constant_sites: Exclude all sites that are constant
-        exclude_first_codon_position: Exclude first and then every third site
-        exclude_gap_sites: Exclude all sites that contain a gap
+        exclude_constant_sites: Exclude all sites that are constant (default: False)
+        exclude_first_codon_position: Exclude first and then every third site (default: False)
+        exclude_gap_sites: Exclude all sites that contain a gap (default: False)
         exclude_parsimony_uninformative_sites: Exclude all sites that are parsimony
-        uninformative
-        exclude_second_codon_position: Exclude second and then every third site
-        exclude_third_codon_position: Exclude third and then every third site
+            uninformative (default: False)
+        exclude_second_codon_position: Exclude second and then every third site (default: False)
+        exclude_third_codon_position: Exclude third and then every third site (default: False)
     """
 
     _java_class = "splitstree6.algorithms.characters.characters2characters.CharactersFilter"
@@ -282,14 +288,14 @@ class F81Distance(Algorithm):
     Characters -> Distances.
 
     Options:
-        base_frequencies: Base frequencies (in order ACGT/U)
-        prop_invariable_sites: Proportion of invariable sites
+        base_frequencies: Base frequencies (in order ACGT/U) (default: [0.25, 0.25, 0.25, 0.25])
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
         set_base_frequencies: Set base frequencies to default values, or to estimations from
-        characters (using Capture-recapture for invariable sites)
+            characters (using Capture-recapture for invariable sites) (default: defaultValues)
         set_site_var_params: Set site variation parameters to default values, or to estimations
-        from characters
-        use_ml__distances: Use maximum likelihood estimation of distances (rather than exact
-        distances)
+            from characters (default: defaultValues)
+        use_ml_distances: Use maximum likelihood estimation of distances (rather than exact
+            distances) (default: False)
 
     Cite: Felsenstein 1981
     """
@@ -297,19 +303,19 @@ class F81Distance(Algorithm):
     _java_class = "splitstree6.algorithms.characters.characters2distances.nucleotide.F81Distance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
-    _option_names = {"base_frequencies": "BaseFrequencies", "prop_invariable_sites": "PropInvariableSites", "set_base_frequencies": "SetBaseFrequencies", "set_site_var_params": "SetSiteVarParams", "use_ml__distances": "UseML_Distances"}
+    _option_names = {"base_frequencies": "BaseFrequencies", "prop_invariable_sites": "PropInvariableSites", "set_base_frequencies": "SetBaseFrequencies", "set_site_var_params": "SetSiteVarParams", "use_ml_distances": "UseML_Distances"}
     citation = 'Felsenstein 1981; J. Felsenstein, Evolutionary trees from DNA sequences: a maximum likelihood approach. Journal of Molecular Evolution. 17 (6): 368–376, 1981.'
 
-    def __init__(self, *, base_frequencies: object | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml__distances: bool | None = None) -> None:
-        super().__init__(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml__distances=use_ml__distances)
+    def __init__(self, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml_distances: bool | None = None) -> None:
+        super().__init__(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml_distances=use_ml_distances)
 
 
-def f81_distance(data, *, base_frequencies: object | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml__distances: bool | None = None, progress: bool = False):
+def f81_distance(data, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml_distances: bool | None = None, progress: bool = False):
     """Calculates distances under the Felsenstein-81 model.
 
     See :class:`F81Distance` for the options.
     """
-    return F81Distance(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml__distances=use_ml__distances).apply(data, progress=progress)
+    return F81Distance(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml_distances=use_ml_distances).apply(data, progress=progress)
 
 
 class F84Distance(Algorithm):
@@ -318,14 +324,15 @@ class F84Distance(Algorithm):
     Characters -> Distances.
 
     Options:
-        base_frequencies: Base frequencies (in order ACGT/U)
-        prop_invariable_sites: Proportion of invariable sites
+        base_frequencies: Base frequencies (in order ACGT/U) (default: [0.25, 0.25, 0.25, 0.25])
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
         set_base_frequencies: Set base frequencies to default values, or to estimations from
-        characters (using Capture-recapture for invariable sites)
+            characters (using Capture-recapture for invariable sites) (default: defaultValues)
         set_site_var_params: Set site variation parameters to default values, or to estimations
-        from characters
-        use_ml__distances: Use maximum likelihood estimation of distances (rather than exact
-        distances)
+            from characters (default: defaultValues)
+        ts_tv_ratio: Ratio of transitions vs transversions (default: 2.0)
+        use_ml_distances: Use maximum likelihood estimation of distances (rather than exact
+            distances) (default: False)
 
     Cite: Felsenstein & Churchill 1996
     """
@@ -333,19 +340,19 @@ class F84Distance(Algorithm):
     _java_class = "splitstree6.algorithms.characters.characters2distances.nucleotide.F84Distance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
-    _option_names = {"base_frequencies": "BaseFrequencies", "prop_invariable_sites": "PropInvariableSites", "set_base_frequencies": "SetBaseFrequencies", "set_site_var_params": "SetSiteVarParams", "use_ml__distances": "UseML_Distances"}
+    _option_names = {"base_frequencies": "BaseFrequencies", "prop_invariable_sites": "PropInvariableSites", "set_base_frequencies": "SetBaseFrequencies", "set_site_var_params": "SetSiteVarParams", "ts_tv_ratio": "TsTvRatio", "use_ml_distances": "UseML_Distances"}
     citation = 'Felsenstein & Churchill 1996; J. Felsenstein and GA Churchill. A Hidden Markov Model approach to variation among sites in rate of evolution, and the branching order in hominoidea. Molecular Biology and Evolution. 13 (1): 93–104, 1996.'
 
-    def __init__(self, *, base_frequencies: object | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml__distances: bool | None = None) -> None:
-        super().__init__(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml__distances=use_ml__distances)
+    def __init__(self, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, use_ml_distances: bool | None = None) -> None:
+        super().__init__(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio, use_ml_distances=use_ml_distances)
 
 
-def f84_distance(data, *, base_frequencies: object | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml__distances: bool | None = None, progress: bool = False):
+def f84_distance(data, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, use_ml_distances: bool | None = None, progress: bool = False):
     """Calculates distances under the Felsenstein-84 model.
 
     See :class:`F84Distance` for the options.
     """
-    return F84Distance(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml__distances=use_ml__distances).apply(data, progress=progress)
+    return F84Distance(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio, use_ml_distances=use_ml_distances).apply(data, progress=progress)
 
 
 class GTRDistance(Algorithm):
@@ -354,12 +361,17 @@ class GTRDistance(Algorithm):
     Characters -> Distances.
 
     Options:
-        prop_invariable_sites: Proportion of invariable sites
-        rate_matrix: Rate matrix for GTRDistance (in order ACGT/U)
+        base_frequencies: Base frequencies (in order ACGT/U) (default: [0.25, 0.25, 0.25, 0.25])
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
+        rate_matrix: Rate matrix for GTRDistance (in order ACGT/U), used for maximum likelihood
+            distances only (default: [[-3, 1, 1, 1], [1, -3, 1, 1], [1, 1, -3, 1], [1, 1, 1,
+            -3]])
+        set_base_frequencies: Set base frequencies to default values, or to estimations from
+            characters (using Capture-recapture for invariable sites) (default: defaultValues)
         set_site_var_params: Set site variation parameters to default values, or to estimations
-        from characters
-        use_ml__distances: Use maximum likelihood estimation of distances (rather than exact
-        distances)
+            from characters (default: defaultValues)
+        use_ml_distances: Use maximum likelihood estimation of distances (rather than exact
+            distances) (default: False)
 
     Cite: Tavaré 1986
     """
@@ -367,19 +379,19 @@ class GTRDistance(Algorithm):
     _java_class = "splitstree6.algorithms.characters.characters2distances.nucleotide.GTRDistance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
-    _option_names = {"prop_invariable_sites": "PropInvariableSites", "rate_matrix": "RateMatrix", "set_site_var_params": "SetSiteVarParams", "use_ml__distances": "UseML_Distances"}
+    _option_names = {"base_frequencies": "BaseFrequencies", "prop_invariable_sites": "PropInvariableSites", "rate_matrix": "RateMatrix", "set_base_frequencies": "SetBaseFrequencies", "set_site_var_params": "SetSiteVarParams", "use_ml_distances": "UseML_Distances"}
     citation = 'Tavaré 1986; S. Tavaré. Some Probabilistic and Statistical Problems in the Analysis of DNA Sequences. Lectures on Mathematics in the Life Sciences. 17:57–86, 1986.'
 
-    def __init__(self, *, prop_invariable_sites: float | None = None, rate_matrix: object | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml__distances: bool | None = None) -> None:
-        super().__init__(prop_invariable_sites=prop_invariable_sites, rate_matrix=rate_matrix, set_site_var_params=set_site_var_params, use_ml__distances=use_ml__distances)
+    def __init__(self, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, rate_matrix: Sequence[Sequence[float]] | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml_distances: bool | None = None) -> None:
+        super().__init__(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, rate_matrix=rate_matrix, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml_distances=use_ml_distances)
 
 
-def gtr_distance(data, *, prop_invariable_sites: float | None = None, rate_matrix: object | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml__distances: bool | None = None, progress: bool = False):
+def gtr_distance(data, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, rate_matrix: Sequence[Sequence[float]] | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, use_ml_distances: bool | None = None, progress: bool = False):
     """Calculates distances under the general time-reversible model.
 
     See :class:`GTRDistance` for the options.
     """
-    return GTRDistance(prop_invariable_sites=prop_invariable_sites, rate_matrix=rate_matrix, set_site_var_params=set_site_var_params, use_ml__distances=use_ml__distances).apply(data, progress=progress)
+    return GTRDistance(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, rate_matrix=rate_matrix, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, use_ml_distances=use_ml_distances).apply(data, progress=progress)
 
 
 class GeneContentDistance(Algorithm):
@@ -413,14 +425,14 @@ class GeneSharingDistance(Algorithm):
 
     Characters -> Distances.
 
-    Cite: Snel et al 1997
+    Cite: Snel et al 1999
     """
 
     _java_class = "splitstree6.algorithms.characters.characters2distances.GeneSharingDistance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
     _option_names = {}
-    citation = 'Snel et al 1997; B. Snel, P. Bork and MA Huynen. Genome phylogeny based on gene content, Nature Genetics, 21:108-110, 1997.'
+    citation = 'Snel et al 1999; B. Snel, P. Bork and MA Huynen. Genome phylogeny based on gene content, Nature Genetics, 21:108-110, 1999.'
 
     def __init__(self) -> None:
         super().__init__()
@@ -440,13 +452,13 @@ class HKY85Distance(Algorithm):
     Characters -> Distances.
 
     Options:
-        base_frequencies: Base frequencies (in order ACGT/U)
-        prop_invariable_sites: Proportion of invariable sites
+        base_frequencies: Base frequencies (in order ACGT/U) (default: [0.25, 0.25, 0.25, 0.25])
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
         set_base_frequencies: Set base frequencies to default values, or to estimations from
-        characters (using Capture-recapture for invariable sites)
+            characters (using Capture-recapture for invariable sites) (default: defaultValues)
         set_site_var_params: Set site variation parameters to default values, or to estimations
-        from characters
-        ts_tv_ratio: Ratio of transitions vs transversions
+            from characters (default: defaultValues)
+        ts_tv_ratio: Ratio of transitions vs transversions (default: 2.0)
 
     Cite: Hasegawa et al 1985
     """
@@ -457,11 +469,11 @@ class HKY85Distance(Algorithm):
     _option_names = {"base_frequencies": "BaseFrequencies", "prop_invariable_sites": "PropInvariableSites", "set_base_frequencies": "SetBaseFrequencies", "set_site_var_params": "SetSiteVarParams", "ts_tv_ratio": "TsTvRatio"}
     citation = 'Hasegawa et al 1985; M. Hasegawa, H. Kishino and T. Yano. Dating of human-ape splitting by a molecular clock of mitochondrial DNA. Journal of Molecular Evolution. 22(2):160–174, 1985.'
 
-    def __init__(self, *, base_frequencies: object | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None) -> None:
+    def __init__(self, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None) -> None:
         super().__init__(base_frequencies=base_frequencies, prop_invariable_sites=prop_invariable_sites, set_base_frequencies=set_base_frequencies, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio)
 
 
-def hky85_distance(data, *, base_frequencies: object | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, progress: bool = False):
+def hky85_distance(data, *, base_frequencies: Sequence[float] | None = None, prop_invariable_sites: float | None = None, set_base_frequencies: Literal['fromChars', 'defaultValues'] | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, progress: bool = False):
     """Calculates distances under the Hasegawa-Kishino-Yano model.
 
     See :class:`HKY85Distance` for the options.
@@ -476,9 +488,9 @@ class HammingDistance(Algorithm):
 
     Options:
         match_ambiguity_codes: Do not count two compatible nucleotide ambiguity codes, such as Y
-        and C, as a difference (nucleotide data only)
+            and C, as a difference (nucleotide data only) (default: True)
         match_gap_to_gap: Count a site at which both sequences have a gap as a match, rather
-        than leaving it out
+            than leaving it out (default: False)
 
     Cite: Hamming 1950
     """
@@ -533,9 +545,9 @@ class JukesCantorDistance(Algorithm):
     Characters -> Distances.
 
     Options:
-        prop_invariable_sites: Proportion of invariable sites
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
         set_site_var_params: Set site variation parameters to default values, or to estimations
-        from characters
+            from characters (default: defaultValues)
 
     Cite: Jukes & Cantor 1969
     """
@@ -544,7 +556,7 @@ class JukesCantorDistance(Algorithm):
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
     _option_names = {"prop_invariable_sites": "PropInvariableSites", "set_site_var_params": "SetSiteVarParams"}
-    citation = 'Jukes & Cantor 1969; TH Jukes and CR Cantor. Evolution of Protein Molecules. New York: Academic Press., 21–132, 1996.'
+    citation = 'Jukes & Cantor 1969; TH Jukes and CR Cantor. Evolution of Protein Molecules. New York: Academic Press, 21–132, 1969.'
 
     def __init__(self, *, prop_invariable_sites: float | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None) -> None:
         super().__init__(prop_invariable_sites=prop_invariable_sites, set_site_var_params=set_site_var_params)
@@ -564,13 +576,13 @@ class K2PDistance(Algorithm):
     Characters -> Distances.
 
     Options:
-        gamma: Alpha value for the Gamma distribution
-        prop_invariable_sites: Proportion of invariable sites
+        gamma: Alpha value for the Gamma distribution (default: -1.0)
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
         set_site_var_params: Set site variation parameters to default values, or to estimations
-        from characters
-        ts_tv_ratio: Ratio of transitions vs transversions
-        use_ml__distances: Use maximum likelihood estimation of distances (rather than exact
-        distances)
+            from characters (default: defaultValues)
+        ts_tv_ratio: Ratio of transitions vs transversions (default: 2.0)
+        use_ml_distances: Use maximum likelihood estimation of distances (rather than exact
+            distances) (default: False)
 
     Cite: Kimura 1980
     """
@@ -578,19 +590,19 @@ class K2PDistance(Algorithm):
     _java_class = "splitstree6.algorithms.characters.characters2distances.nucleotide.K2PDistance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
-    _option_names = {"gamma": "Gamma", "prop_invariable_sites": "PropInvariableSites", "set_site_var_params": "SetSiteVarParams", "ts_tv_ratio": "TsTvRatio", "use_ml__distances": "UseML_Distances"}
+    _option_names = {"gamma": "Gamma", "prop_invariable_sites": "PropInvariableSites", "set_site_var_params": "SetSiteVarParams", "ts_tv_ratio": "TsTvRatio", "use_ml_distances": "UseML_Distances"}
     citation = 'Kimura 1980; M. Kimura. A simple method for estimating evolutionary rates of base substitutions through comparative studies of nucleotide sequences. Journal of Molecular Evolution. 16(2):111–120, 1980.'
 
-    def __init__(self, *, gamma: float | None = None, prop_invariable_sites: float | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, use_ml__distances: bool | None = None) -> None:
-        super().__init__(gamma=gamma, prop_invariable_sites=prop_invariable_sites, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio, use_ml__distances=use_ml__distances)
+    def __init__(self, *, gamma: float | None = None, prop_invariable_sites: float | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, use_ml_distances: bool | None = None) -> None:
+        super().__init__(gamma=gamma, prop_invariable_sites=prop_invariable_sites, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio, use_ml_distances=use_ml_distances)
 
 
-def k2_p_distance(data, *, gamma: float | None = None, prop_invariable_sites: float | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, use_ml__distances: bool | None = None, progress: bool = False):
+def k2p_distance(data, *, gamma: float | None = None, prop_invariable_sites: float | None = None, set_site_var_params: Literal['fromChars', 'defaultValues'] | None = None, ts_tv_ratio: float | None = None, use_ml_distances: bool | None = None, progress: bool = False):
     """Calculates distances under the Kimura-2P model.
 
     See :class:`K2PDistance` for the options.
     """
-    return K2PDistance(gamma=gamma, prop_invariable_sites=prop_invariable_sites, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio, use_ml__distances=use_ml__distances).apply(data, progress=progress)
+    return K2PDistance(gamma=gamma, prop_invariable_sites=prop_invariable_sites, set_site_var_params=set_site_var_params, ts_tv_ratio=ts_tv_ratio, use_ml_distances=use_ml_distances).apply(data, progress=progress)
 
 
 class LogDet(Algorithm):
@@ -599,9 +611,10 @@ class LogDet(Algorithm):
     Characters -> Distances.
 
     Options:
-        fill_zeros: Replace zeros with small numbers in rows/columns with values
-        fudge_factor: Input missing matrix entries using LDDist method
-        prop_invariable_sites: Proportion of invariable sites
+        fill_zeros: Replace zeros with small numbers in rows/columns with values (default:
+            False)
+        fudge_factor: Input missing matrix entries using LDDist method (default: False)
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
 
     Cite: Steel 1994
     """
@@ -636,7 +649,7 @@ class NeiLiRestrictionDistance(Algorithm):
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
     _option_names = {}
-    citation = 'Nei & Li 1979;M Nei and WH Li. Mathematical model for studying genetic variation in terms of restriction endonucleases, PNAS 79(1):5269-5273, 1979.'
+    citation = 'Nei & Li 1979;M Nei and WH Li. Mathematical model for studying genetic variation in terms of restriction endonucleases, PNAS 76(10):5269-5273, 1979.'
 
     def __init__(self) -> None:
         super().__init__()
@@ -657,9 +670,9 @@ class PDistance(Algorithm):
 
     Options:
         match_ambiguity_codes: Do not count two compatible nucleotide ambiguity codes, such as Y
-        and C, as a difference (nucleotide data only)
+            and C, as a difference (nucleotide data only) (default: True)
         match_gap_to_gap: Count a site at which both sequences have a gap as a match, rather
-        than leaving it out
+            than leaving it out (default: False)
 
     Cite: Hamming 1950
     """
@@ -688,9 +701,10 @@ class ProteinMLDistance(Algorithm):
     Characters -> Distances.
 
     Options:
-        gamma: Alpha parameter for gamma distribution. Negative gamma = Equal rates
-        model: Choose an amino acid substitution model
-        prop_invariable_sites: Proportion of invariable sites
+        gamma: Alpha (shape) parameter of the gamma distribution of rates across sites. Zero or
+            negative = equal rates (default: 0.0)
+        model: Choose an amino acid substitution model (default: JTT)
+        prop_invariable_sites: Proportion of invariable sites (default: 0.0)
 
     Cite: Swofford et al 1996
     """
@@ -718,14 +732,14 @@ class TN93Distance(Algorithm):
 
     Characters -> Distances.
 
-    Cite: Tamura & Nei, 1993
+    Cite: Tamura & Nei 1993
     """
 
     _java_class = "splitstree6.algorithms.characters.characters2distances.nucleotide.TN93Distance"
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
     _option_names = {}
-    citation = 'Tamura & Nei, 1993;K Tamura and M Nei. Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees. Molecular Biology and Evolution, 10(3), 512–526, 1993'
+    citation = 'Tamura & Nei 1993;K Tamura and M Nei. Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees. Molecular Biology and Evolution, 10(3), 512–526, 1993'
 
     def __init__(self) -> None:
         super().__init__()
@@ -751,7 +765,7 @@ class UpholtRestrictionDistance(Algorithm):
     _from_block = "CharactersBlock"
     _to_block = "DistancesBlock"
     _option_names = {}
-    citation = 'Upholt 1977; WB Upholt. Estimation of DNA sequence divergence from comparison of restriction endonuclease digests. Nucleic Acids Res., 4(5):1257-65, 1997.'
+    citation = 'Upholt 1977; WB Upholt. Estimation of DNA sequence divergence from comparison of restriction endonuclease digests. Nucleic Acids Res., 4(5):1257-65, 1977.'
 
     def __init__(self) -> None:
         super().__init__()
@@ -771,7 +785,7 @@ class MedianJoining(Algorithm):
     Characters -> Network.
 
     Options:
-        epsilon: balances accuracy (smaller value) and efficiency (larger value)
+        epsilon: balances accuracy (smaller value) and efficiency (larger value) (default: 0)
 
     Cite: Bandelt et al 1999
     """
@@ -832,7 +846,7 @@ class PhiTest(Algorithm):
     _from_block = "CharactersBlock"
     _to_block = "ReportBlock"
     _option_names = {}
-    citation = 'Bruen et al 2006;TC Bruen, H. Philippe and D. Bryant. A simple and robust statistical test for detecting the presence of recombination. Genetics 17(4):2665-81, 2006.'
+    citation = 'Bruen et al 2006;TC Bruen, H. Philippe and D. Bryant. A simple and robust statistical test for detecting the presence of recombination. Genetics 172(4):2665-81, 2006.'
 
     def __init__(self) -> None:
         super().__init__()
@@ -852,7 +866,7 @@ class TajimaD(Algorithm):
     Characters -> Report.
 
     Options:
-        exclude_gap_sites: Exclude gapped sites from calculation.
+        exclude_gap_sites: Exclude gapped sites from calculation (default: True)
 
     Cite: Tajima 1989
     """
@@ -881,9 +895,10 @@ class BinaryToSplits(Algorithm):
     Characters -> Splits.
 
     Options:
-        add_all_trivial: Ensure all trival splits are present
+        add_all_trivial: Ensure all trival splits are present (default: False)
         high_dimension_filter: Activate high-dimensional filter to avoid exponential graph size
-        min_split_weight: Minimum split weight threshold
+            (default: True)
+        min_split_weight: Minimum split weight threshold (default: 0.0)
 
     Cite: Huson et al 2012
     """
@@ -913,8 +928,9 @@ class DnaToSplits(Algorithm):
 
     Options:
         high_dimension_filter: Activate high-dimensional filter to avoid exponential graph size
-        method: Use either majority-state-vs-others or RY alphabet
-        min_split_weight: Minimum split weight threshold
+            (default: True)
+        method: Use either majority-state-vs-others or RY alphabet (default: MajorityState)
+        min_split_weight: Minimum split weight threshold (default: 0.0)
 
     Cite: Huson et al 2012
     """
@@ -969,11 +985,12 @@ class ExternalProgram(Algorithm):
     Characters -> Trees.
 
     Options:
-        characters_format: Specify the format to write out the current data in
-        name: Specify a name for this calculation
+        characters_format: Specify the format to write out the current data in (default: Phylip)
+        name: Specify a name for this calculation (default: external)
         program_call: Specification of external program: replace 'path-to-program' by path to
-        program and
-        use '%i' and '%o' as place-holders for the program's input and output files
+            program and
+        use '%i' and '%o' as place-holders for the program's input and output files (default:
+            path-to-program %i %o)
     """
 
     _java_class = "splitstree6.algorithms.characters.characters2trees.ExternalProgram"
@@ -1001,10 +1018,11 @@ class ExternalDistance2Network(Algorithm):
 
     Options:
         call_format: Input and output call format (currently: only 'cactus' supported, as a
-        hack: put name of precomputed output file here)
+            hack: put name of precomputed output file here) (default: cactus)
         executable_path: Runs an external distances-to-network algorithm
-        keep_tmp_files: Keep temporary files (otherwise delete them after use)
-        tmp_directory: Directory location for temporary files
+        keep_tmp_files: Keep temporary files (otherwise delete them after use) (default: False)
+        tmp_directory: Directory location for temporary files (default:
+            /var/folders/5t/vwdfb0j17rv9pn58vn5ygrjr0000gq/T/)
     """
 
     _java_class = "splitstree6.algorithms.distances.distances2network.ExternalDistance2Network"
@@ -1031,9 +1049,9 @@ class MinSpanningNetwork(Algorithm):
     Distances -> Network.
 
     Options:
-        epsilon: Weighted genetic distance measure. Low: MedianJoining, High: full median
-        network
-        min_spanning_tree: Calculate minimum spanning tree
+        epsilon: Once the network is connected, all further edges are added whose length exceeds
+            that of the last one by at most this value (default: 0.0)
+        min_spanning_tree: Calculate minimum spanning tree (default: False)
 
     Cite: Excoffier & Smouse 1994
     """
@@ -1062,8 +1080,8 @@ class PCOA(Algorithm):
     Distances -> Network.
 
     Options:
-        first_coordinate: optionFirstCoordinate
-        second_coordinate: optionSecondCoordinate
+        first_coordinate: optionFirstCoordinate (default: 1)
+        second_coordinate: optionSecondCoordinate (default: 2)
 
     Cite: Gower 1966
     """
@@ -1072,7 +1090,7 @@ class PCOA(Algorithm):
     _from_block = "DistancesBlock"
     _to_block = "NetworkBlock"
     _option_names = {"first_coordinate": "FirstCoordinate", "second_coordinate": "SecondCoordinate"}
-    citation = 'Gower 1966; JC Gower,. Some distance properties of latent root and vector methods used in multivariate analysis. Biometrika, 53(3-4):325-338, 1996.'
+    citation = 'Gower 1966; JC Gower. Some distance properties of latent root and vector methods used in multivariate analysis. Biometrika, 53(3-4):325-338, 1966.'
 
     def __init__(self, *, first_coordinate: int | None = None, second_coordinate: int | None = None) -> None:
         super().__init__(first_coordinate=first_coordinate, second_coordinate=second_coordinate)
@@ -1144,7 +1162,7 @@ class NeighborNet(Algorithm):
     Distances -> Splits.
 
     Options:
-        inference_algorithm: the inference algorithm to be used
+        inference_algorithm: the inference algorithm to be used (default: ActiveSet)
 
     Cite: Bryant & Moulton 2004
     """
@@ -1153,13 +1171,13 @@ class NeighborNet(Algorithm):
     _from_block = "DistancesBlock"
     _to_block = "SplitsBlock"
     _option_names = {"inference_algorithm": "InferenceAlgorithm"}
-    citation = 'Bryant & Moulton 2004; D. Bryant and V. Moulton. Neighbor-net: An agglomerative method for the construction of phylogenetic networks. Molecular Biology and Evolution, 21(2):255– 265, 2004.;Bryant & Huson 2023;D. Bryant and DH Huson, NeighborNet- improved algorithms and implementation. Front. Bioinform. 3, 2023.'
+    citation = 'Bryant & Moulton 2004; D. Bryant and V. Moulton. Neighbor-net: An agglomerative method for the construction of phylogenetic networks. Molecular Biology and Evolution, 21(2):255–265, 2004.;Bryant & Huson 2023;D. Bryant and DH Huson, NeighborNet- improved algorithms and implementation. Front. Bioinform. 3, 2023.'
 
-    def __init__(self, *, inference_algorithm: Literal['GradientProjection', 'ActiveSet', 'APGD', 'SplitsTree4'] | None = None) -> None:
+    def __init__(self, *, inference_algorithm: Literal['ActiveSet', 'SplitsTree4'] | None = None) -> None:
         super().__init__(inference_algorithm=inference_algorithm)
 
 
-def neighbor_net(data, *, inference_algorithm: Literal['GradientProjection', 'ActiveSet', 'APGD', 'SplitsTree4'] | None = None, progress: bool = False):
+def neighbor_net(data, *, inference_algorithm: Literal['ActiveSet', 'SplitsTree4'] | None = None, progress: bool = False):
     """Computes a set of cyclic splits using the neighbor-net method.
 
     See :class:`NeighborNet` for the options.
@@ -1303,11 +1321,12 @@ class Mash(Algorithm):
     Genomes -> Distances.
 
     Options:
-        distances: optionDistances
-        hash_seed: optionHashSeed
+        distances: optionDistances (default: Mash)
+        hash_seed: optionHashSeed (default: 42)
         ignore_unique_k_mers: Use this only when input data consists of unassembled reads
-        k_mer_size: optionKMerSize
-        sketch_size: optionSketchSize
+            (default: False)
+        k_mer_size: optionKMerSize (default: 15)
+        sketch_size: optionSketchSize (default: 10000)
 
     Cite: Ondov et al 2016
     """
@@ -1330,14 +1349,60 @@ def mash(data, *, distances: Literal['Mash', '1-Jaccard'] | None = None, hash_se
     return Mash(distances=distances, hash_seed=hash_seed, ignore_unique_k_mers=ignore_unique_k_mers, k_mer_size=k_mer_size, sketch_size=sketch_size).apply(data, progress=progress)
 
 
+class ShaveFilter(Algorithm):
+    """Shaves edges off a network, cheapest first, stopping at a stated deviation, edge count or cycle count.
+
+    Network -> Network.
+
+    Options:
+        deviation: how far the simplified network departs from its input: Distortion = how far
+            pairwise distances are stretched; Excess = how far the mutations drawn exceed the
+            sequence differences (haplotype networks); Auto = Excess for a haplotype network,
+            Distortion otherwise (default: Auto)
+        deviation_quantile_percent: for Distortion: bound this percentile of the pairwise
+            stretches rather than the worst pair (100 = the worst pair). One stubborn pair can
+            otherwise hold the whole filter back; 95 typically removes many more edges at the
+            same apparent faithfulness (default: 100.0)
+        report_table: print the whole trade-off table -- cycles, edges, length, distortion and
+            excess along the chain -- so the target can be chosen once, informed, instead of by
+            trial and error (default: True)
+        target: what to aim for: Balanced (the default) stops where further simplification would
+            cost more than it gains; None reports the trade-off and leaves the network alone, so
+            you can read off what each choice would cost; MaxDeviationPercent, MaxEdges,
+            MaxCycles and EdgeReductionPercent stop at the target value below (default:
+            Balanced)
+        target_value: the value the target is aiming at: a percent for MaxDeviationPercent and
+            EdgeReductionPercent, a count of drawn edges for MaxEdges, a count of independent
+            cycles for MaxCycles (0 = a tree). Ignored for Balanced and None (default: 0.0)
+    """
+
+    _java_class = "splitstree6.algorithms.network.network2network.ShaveFilter"
+    _from_block = "NetworkBlock"
+    _to_block = "NetworkBlock"
+    _option_names = {"deviation": "Deviation", "deviation_quantile_percent": "DeviationQuantilePercent", "report_table": "ReportTable", "target": "Target", "target_value": "TargetValue"}
+    citation = ''
+
+    def __init__(self, *, deviation: Literal['Auto', 'Distortion', 'Excess'] | None = None, deviation_quantile_percent: float | None = None, report_table: bool | None = None, target: Literal['None', 'Balanced', 'MaxDeviationPercent', 'MaxEdges', 'MaxCycles', 'EdgeReductionPercent'] | None = None, target_value: float | None = None) -> None:
+        super().__init__(deviation=deviation, deviation_quantile_percent=deviation_quantile_percent, report_table=report_table, target=target, target_value=target_value)
+
+
+def shave_filter(data, *, deviation: Literal['Auto', 'Distortion', 'Excess'] | None = None, deviation_quantile_percent: float | None = None, report_table: bool | None = None, target: Literal['None', 'Balanced', 'MaxDeviationPercent', 'MaxEdges', 'MaxCycles', 'EdgeReductionPercent'] | None = None, target_value: float | None = None, progress: bool = False):
+    """Shaves edges off a network, cheapest first, stopping at a stated deviation, edge count or cycle count.
+
+    See :class:`ShaveFilter` for the options.
+    """
+    return ShaveFilter(deviation=deviation, deviation_quantile_percent=deviation_quantile_percent, report_table=report_table, target=target, target_value=target_value).apply(data, progress=progress)
+
+
 class StretchFilter(Algorithm):
-    """The Stretch Filter algorithm
+    """Removes edges from a network while keeping every pairwise taxon distance within a stated percentage of its value in the input.
 
     Network -> Network.
 
     Options:
         max_stretch_percent: remove edges while keeping every pairwise taxon distance within
-        this percent of its value in the input network (0 = keep the network unchanged)
+            this percent of its value in the input network (0 = keep the network unchanged)
+            (default: 10.0)
     """
 
     _java_class = "splitstree6.algorithms.network.network2network.StretchFilter"
@@ -1351,7 +1416,7 @@ class StretchFilter(Algorithm):
 
 
 def stretch_filter(data, *, max_stretch_percent: float | None = None, progress: bool = False):
-    """The Stretch Filter algorithm
+    """Removes edges from a network while keeping every pairwise taxon distance within a stated percentage of its value in the input.
 
     See :class:`StretchFilter` for the options.
     """
@@ -1434,17 +1499,19 @@ def splits_phylogenetic_diversity(data, *, progress: bool = False):
     return SplitsPhylogeneticDiversity().apply(data, progress=progress)
 
 
-class BootstrapSplits(Algorithm):
+class BootstrapSplits(BootstrapAlgorithm):
     """Performs bootstrapping on splits.
 
     Splits -> Splits.
 
     Options:
         high_dimension_filter: Heuristically remove splits causing high-dimensional network
-        min_percent: Minimum percentage support for a split to be included
-        random_seed: If non-zero, is used as seed for random number generator
-        replicates: Number of bootstrap replicates
-        show_all_splits: Show all bootstrap splits, not just the original splits
+            (default: True)
+        min_percent: Minimum percentage support for a split to be included (default: 10.0)
+        random_seed: If non-zero, is used as seed for random number generator (default: 42)
+        replicates: Number of bootstrap replicates (default: 100)
+        show_all_splits: Show all bootstrap splits, not just the original splits (default:
+            False)
 
     Cite: Felsenstein 1985
     """
@@ -1459,12 +1526,15 @@ class BootstrapSplits(Algorithm):
         super().__init__(high_dimension_filter=high_dimension_filter, min_percent=min_percent, random_seed=random_seed, replicates=replicates, show_all_splits=show_all_splits)
 
 
-def bootstrap_splits(data, *, high_dimension_filter: bool | None = None, min_percent: float | None = None, random_seed: int | None = None, replicates: int | None = None, show_all_splits: bool | None = None, progress: bool = False):
+def bootstrap_splits(data, *, characters=None, pipeline=None, high_dimension_filter: bool | None = None, min_percent: float | None = None, random_seed: int | None = None, replicates: int | None = None, show_all_splits: bool | None = None, progress: bool = False):
     """Performs bootstrapping on splits.
 
     See :class:`BootstrapSplits` for the options.
+
+    Needs the alignment it started from and the pipeline that produced
+    ``data``; see :class:`~splitstree._bootstrap.BootstrapAlgorithm`.
     """
-    return BootstrapSplits(high_dimension_filter=high_dimension_filter, min_percent=min_percent, random_seed=random_seed, replicates=replicates, show_all_splits=show_all_splits).apply(data, progress=progress)
+    return BootstrapSplits(high_dimension_filter=high_dimension_filter, min_percent=min_percent, random_seed=random_seed, replicates=replicates, show_all_splits=show_all_splits).apply(data, characters=characters, pipeline=pipeline, progress=progress)
 
 
 class DimensionFilter(Algorithm):
@@ -1474,7 +1544,7 @@ class DimensionFilter(Algorithm):
 
     Options:
         max_dimension: Heuristically remove splits that create configurations of a higher
-        dimension than this threshold
+            dimension than this threshold (default: 4)
     """
 
     _java_class = "splitstree6.algorithms.splits.splits2splits.DimensionFilter"
@@ -1501,12 +1571,12 @@ class SplitsFilter(Algorithm):
     Splits -> Splits.
 
     Options:
-        confidence_threshold: Set the minimum split confidence threshold
-        filter_algorithm: Set the filter algorithm
+        confidence_threshold: Set the minimum split confidence threshold (default: 0.0)
+        filter_algorithm: Set the filter algorithm (default: None)
         maximum_dimension: Set maximum dimension threshold (necessary to avoid computational
-        overload)
-        recompute_cycle: Recompute circular ordering
-        weight_threshold: Set minimum split weight threshold
+            overload) (default: 4)
+        recompute_cycle: Recompute circular ordering (default: False)
+        weight_threshold: Set minimum split weight threshold (default: 0.0)
     """
 
     _java_class = "splitstree6.algorithms.splits.splits2splits.SplitsFilter"
@@ -1533,7 +1603,7 @@ class WeightsSlider(Algorithm):
     Splits -> Splits.
 
     Options:
-        weight_threshold: Set minimum split weight threshold
+        weight_threshold: Set minimum split weight threshold (default: 0.0)
     """
 
     _java_class = "splitstree6.algorithms.splits.splits2splits.WeightsSlider"
@@ -1586,7 +1656,7 @@ class AverageDistances(Algorithm):
     Trees -> Distances.
 
     Options:
-        use_topological_distance: optionUseTopologicalDistance
+        use_topological_distance: optionUseTopologicalDistance (default: False)
 
     Cite: Lapointe and Cucumel 1997
     """
@@ -1615,8 +1685,8 @@ class ListOneRSPRTrees(Algorithm):
     Trees -> Report.
 
     Options:
-        apply_to: determine whether to apply to one or all trees
-        which_tree: the index of the tree that the method will be applied to
+        apply_to: determine whether to apply to one or all trees (default: AllTrees)
+        which_tree: the index of the tree that the method will be applied to (default: 1)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2report.ListOneRSPRTrees"
@@ -1643,16 +1713,16 @@ class RobinsonFouldsDistances(Algorithm):
     Trees -> Report.
 
     Options:
-        normalize: normalized distances
+        normalize: normalized distances (default: False)
 
-    Cite: Robinson & Foulds (1981)
+    Cite: Robinson & Foulds 1981
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2report.RobinsonFouldsDistances"
     _from_block = "TreesBlock"
     _to_block = "ReportBlock"
     _option_names = {"normalize": "Normalize"}
-    citation = 'Robinson & Foulds (1981);DF Robinson and LR Foulds. Comparison of phylogenetic trees. Mathematical Biosciences. 53(1–2):131–147, 1981.'
+    citation = 'Robinson & Foulds 1981;DF Robinson and LR Foulds. Comparison of phylogenetic trees. Mathematical Biosciences. 53(1–2):131–147, 1981.'
 
     def __init__(self, *, normalize: bool | None = None) -> None:
         super().__init__(normalize=normalize)
@@ -1672,9 +1742,9 @@ class TreeDiversityIndex(Algorithm):
     Trees -> Report.
 
     Options:
-        apply_to: determine whether to apply to one or all trees
-        method: choose the type of index calculation
-        which_tree: the index of the tree that the method will be applied to
+        apply_to: determine whether to apply to one or all trees (default: OneTree)
+        method: choose the type of index calculation (default: FairProportions)
+        which_tree: the index of the tree that the method will be applied to (default: 1)
 
     Cite: Redding 2003
     """
@@ -1703,9 +1773,9 @@ class TreesPhylogeneticDiversity(Algorithm):
     Trees -> Report.
 
     Options:
-        apply_to: determine whether to apply to one or all trees
-        rooted: interpret trees as rooted?
-        which_tree: the index of the tree that the method will be applied to
+        apply_to: determine whether to apply to one or all trees (default: OneTree)
+        rooted: interpret trees as rooted? (default: True)
+        which_tree: the index of the tree that the method will be applied to (default: 1)
 
     Cite: Faith 1992
     """
@@ -1734,8 +1804,8 @@ class UnrootedShapleyValues(Algorithm):
     Trees -> Report.
 
     Options:
-        apply_to: determine whether to apply to one or all trees
-        which_tree: the index of the tree that the method will be applied to
+        apply_to: determine whether to apply to one or all trees (default: OneTree)
+        which_tree: the index of the tree that the method will be applied to (default: 1)
 
     Cite: Haake et al 2008
     """
@@ -1764,16 +1834,16 @@ class AntiConsensusNetwork(Algorithm):
     Trees -> Splits.
 
     Options:
-        all_sins_up_to_rank: optionAllSinsUpToRank
+        all_sins_up_to_rank: optionAllSinsUpToRank (default: False)
         max_distortion: Set the max-distortion. Uses the single-event heuristic, when set to 1,
-        else the multi-event heuristic
-        (see the paper for details)
+            else the multi-event heuristic
+        (see the paper for details) (default: 1)
         min_span_percent: Set the minimum amount of the consensus tree that an incompatible
-        split must span
-        min_weight: Set the minimum weight for a SIN to be reported
+            split must span (default: 1.0)
+        min_weight: Set the minimum weight for a SIN to be reported (default: 1e-05)
         require_single_spr: For distortion=1, require that all members of the SIN are reconciled
-        using the same SPR
-        sin_rank: optionSinRank
+            using the same SPR (default: False)
+        sin_rank: optionSinRank (default: 1)
 
     Cite: Huson et al. 2020
     """
@@ -1822,17 +1892,19 @@ def average_consensus(data, *, progress: bool = False):
     return AverageConsensus().apply(data, progress=progress)
 
 
-class BootstrapTreeSplits(Algorithm):
+class BootstrapTreeSplits(BootstrapAlgorithm):
     """Performs bootstrapping on trees.
 
     Trees -> Splits.
 
     Options:
         high_dimension_filter: Heuristically remove splits causing high-dimensional network
-        min_percent: Minimum percentage support for a split to be included
-        random_seed: If non-zero, is used as seed for random number generator
-        replicates: Number of bootstrap replicates
-        show_all_splits: Show all bootstrap splits, not just the original splits
+            (default: True)
+        min_percent: Minimum percentage support for a split to be included (default: 10.0)
+        random_seed: If non-zero, is used as seed for random number generator (default: 42)
+        replicates: Number of bootstrap replicates (default: 100)
+        show_all_splits: Show all bootstrap splits, not just the original splits (default:
+            False)
 
     Cite: Felsenstein 1985
     """
@@ -1847,12 +1919,15 @@ class BootstrapTreeSplits(Algorithm):
         super().__init__(high_dimension_filter=high_dimension_filter, min_percent=min_percent, random_seed=random_seed, replicates=replicates, show_all_splits=show_all_splits)
 
 
-def bootstrap_tree_splits(data, *, high_dimension_filter: bool | None = None, min_percent: float | None = None, random_seed: int | None = None, replicates: int | None = None, show_all_splits: bool | None = None, progress: bool = False):
+def bootstrap_tree_splits(data, *, characters=None, pipeline=None, high_dimension_filter: bool | None = None, min_percent: float | None = None, random_seed: int | None = None, replicates: int | None = None, show_all_splits: bool | None = None, progress: bool = False):
     """Performs bootstrapping on trees.
 
     See :class:`BootstrapTreeSplits` for the options.
+
+    Needs the alignment it started from and the pipeline that produced
+    ``data``; see :class:`~splitstree._bootstrap.BootstrapAlgorithm`.
     """
-    return BootstrapTreeSplits(high_dimension_filter=high_dimension_filter, min_percent=min_percent, random_seed=random_seed, replicates=replicates, show_all_splits=show_all_splits).apply(data, progress=progress)
+    return BootstrapTreeSplits(high_dimension_filter=high_dimension_filter, min_percent=min_percent, random_seed=random_seed, replicates=replicates, show_all_splits=show_all_splits).apply(data, characters=characters, pipeline=pipeline, progress=progress)
 
 
 class ConfidenceNetwork(Algorithm):
@@ -1862,8 +1937,8 @@ class ConfidenceNetwork(Algorithm):
 
     Options:
         high_dimension_filter: Heuristically remove splits causing high-dimensional consensus
-        network
-        level: Set the level (between 0 and 1)
+            network (default: True)
+        level: Set the level (between 0 and 1) (default: 0.95)
 
     Cite: Huson & Bryant 2006
     """
@@ -1892,11 +1967,11 @@ class ConsensusNetwork(Algorithm):
     Trees -> Splits.
 
     Options:
-        edge_weights: How to calculate edge weights in resulting network
+        edge_weights: How to calculate edge weights in resulting network (default: Count)
         high_dimension_filter: Heuristically remove splits causing high-dimensional consensus
-        network
+            network (default: True)
         threshold_percent: Threshold for percent of input trees that split has to occur in for
-        it to appear in the output
+            it to appear in the output (default: 30.0)
 
     Cite: Holland et al 2004
     """
@@ -1925,9 +2000,9 @@ class ConsensusOutline(Algorithm):
     Trees -> Splits.
 
     Options:
-        edge_weights: How to calculate edge weights in resulting network
+        edge_weights: How to calculate edge weights in resulting network (default: Count)
         threshold_percent: Threshold for percent of input trees that split has to occur in for
-        it to appear in the output
+            it to appear in the output (default: 0.0)
 
     Cite: Huson & Cetinkaya 2023
     """
@@ -1956,12 +2031,12 @@ class ConsensusSplits(Algorithm):
     Trees -> Splits.
 
     Options:
-        consensus: Consensus method
-        edge_weights: How to calculate edge weights in resulting network
+        consensus: Consensus method (default: Majority)
+        edge_weights: How to calculate edge weights in resulting network (default: Mean)
         high_dimension_filter: Heuristically remove splits causing high-dimensional consensus
-        network
+            network (default: True)
         threshold_percent: Threshold for percent of input trees that split has to occur in for
-        it to appear in the output
+            it to appear in the output (default: 0.0)
 
     Cite: Huson et al 2012
     """
@@ -1990,9 +2065,9 @@ class FilteredSuperNetwork(Algorithm):
     Trees -> Splits.
 
     Options:
-        max_distortion_score: Set the option max distortion score
-        min_number_trees: Set the option min number trees
-        use_total_score: Set the option use total score
+        max_distortion_score: Set the option max distortion score (default: 0)
+        min_number_trees: Set the option min number trees (default: 1)
+        use_total_score: Set the option use total score (default: False)
 
     Cite: Whitfield et al 2008
     """
@@ -2021,12 +2096,16 @@ class SuperNetwork(Algorithm):
     Trees -> Splits.
 
     Options:
-        apply_refine_heuristic: Apply a simple refinement heuristic
-        edge_weights: Determine how to calculate edge weights in resulting network
+        apply_refine_heuristic: Apply a simple refinement heuristic (default: False)
+        edge_weights: Determine how to calculate edge weights in resulting network (default:
+            TreeSizeWeightedMean)
         high_dimension_filter: Heuristically remove splits causing high-dimensional network
-        number_of_runs: Number of runs using random permutations of the input splits
-        seed: Set seed used for random permutations
+            (default: True)
+        number_of_runs: Number of runs using random permutations of the input splits (default:
+            1)
+        seed: Set seed used for random permutations (default: 0)
         super_tree: Enforce the strong induction property, which results in a super tree
+            (default: False)
 
     Cite: Huson et al 2004
     """
@@ -2055,7 +2134,7 @@ class TreeSelectorSplits(Algorithm):
     Trees -> Splits.
 
     Options:
-        which: Which tree to use
+        which: Which tree to use (default: 1)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2splits.TreeSelectorSplits"
@@ -2085,9 +2164,9 @@ class ALTSExternal(Algorithm):
 
     Options:
         alts_executable_file: Download and compile ALTSNetwork program from
-        https://github.com/LX-Zhang/AAST, then set this parameter to the executable.
+            https://github.com/LX-Zhang/AAST, then set this parameter to the executable.
         Note that the program requires fully resolved trees as input and any unresolved trees
-        will be ignored
+            will be ignored
 
     Cite: Zhang et al 2023
     """
@@ -2116,12 +2195,12 @@ class AutumnAlgorithm(Algorithm):
     Trees -> Trees.
 
     Options:
-        first_tree: index of the first tree
-        only_one_network: Report only one network
-        reroot_to_minimize: reroot input trees to minimize hybridization number
-        second_tree: index of the second tree
+        first_tree: index of the first tree (default: 1)
+        only_one_network: Report only one network (default: True)
+        reroot_to_minimize: reroot input trees to minimize hybridization number (default: False)
+        second_tree: index of the second tree (default: 2)
         tree_child_only: report only tree-child networks (every internal node has a child that
-        is a tree node)
+            is a tree node) (default: False)
 
     Cite: Huson & Linz 2018
     """
@@ -2151,7 +2230,7 @@ class BlobTree(Algorithm):
 
     Options:
         separate_blobs: For any blob that shares its top node with some other blob, insert an
-        edge above it to keep blobs separate
+            edge above it to keep blobs separate (default: False)
 
     Cite: Huson et al 2012
     """
@@ -2174,16 +2253,17 @@ def blob_tree(data, *, separate_blobs: bool | None = None, progress: bool = Fals
     return BlobTree(separate_blobs=separate_blobs).apply(data, progress=progress)
 
 
-class BootstrapTree(Algorithm):
+class BootstrapTree(BootstrapAlgorithm):
     """Performs bootstrapping on trees.
 
     Trees -> Trees.
 
     Options:
-        min_percent: Minimum percentage support for a branch to be included
-        random_seed: If non-zero, is used as seed for random number generator
-        replicates: Number of bootstrap replicates
+        min_percent: Minimum percentage support for a branch to be included (default: 10.0)
+        random_seed: If non-zero, is used as seed for random number generator (default: 42)
+        replicates: Number of bootstrap replicates (default: 100)
         transfer_bootstrap: Use transform bootstrapping (TBE), less susceptible to rouge taxa
+            (default: False)
 
     Cite: Felsenstein 1985
     """
@@ -2198,12 +2278,15 @@ class BootstrapTree(Algorithm):
         super().__init__(min_percent=min_percent, random_seed=random_seed, replicates=replicates, transfer_bootstrap=transfer_bootstrap)
 
 
-def bootstrap_tree(data, *, min_percent: float | None = None, random_seed: int | None = None, replicates: int | None = None, transfer_bootstrap: bool | None = None, progress: bool = False):
+def bootstrap_tree(data, *, characters=None, pipeline=None, min_percent: float | None = None, random_seed: int | None = None, replicates: int | None = None, transfer_bootstrap: bool | None = None, progress: bool = False):
     """Performs bootstrapping on trees.
 
     See :class:`BootstrapTree` for the options.
+
+    Needs the alignment it started from and the pipeline that produced
+    ``data``; see :class:`~splitstree._bootstrap.BootstrapAlgorithm`.
     """
-    return BootstrapTree(min_percent=min_percent, random_seed=random_seed, replicates=replicates, transfer_bootstrap=transfer_bootstrap).apply(data, progress=progress)
+    return BootstrapTree(min_percent=min_percent, random_seed=random_seed, replicates=replicates, transfer_bootstrap=transfer_bootstrap).apply(data, characters=characters, pipeline=pipeline, progress=progress)
 
 
 class ClusterNetwork(Algorithm):
@@ -2212,8 +2295,9 @@ class ClusterNetwork(Algorithm):
     Trees -> Trees.
 
     Options:
-        edge_weights: compute edge weights
-        threshold_percent: minimum percentage of trees that a cluster must appear in
+        edge_weights: compute edge weights (default: Count)
+        threshold_percent: minimum percentage of trees that a cluster must appear in (default:
+            10.0)
 
     Cite: Huson & Rupp 2008
     """
@@ -2242,7 +2326,7 @@ class ConsensusTree(Algorithm):
     Trees -> Trees.
 
     Options:
-        consensus: Consensus method to use
+        consensus: Consensus method to use (default: Majority)
 
     Cite: Bryant 2001
     """
@@ -2271,7 +2355,7 @@ class EnumerateContainedTrees(Algorithm):
     Trees -> Trees.
 
     Options:
-        remove_duplicates: suppress duplicate trees in output
+        remove_duplicates: suppress duplicate trees in output (default: True)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.EnumerateContainedTrees"
@@ -2301,7 +2385,7 @@ class ExternalTrees2Trees(Algorithm):
 
     Options:
         executable: Path to program that reads a file of Newick strings and writes a file of
-        Newick strings.
+            Newick strings
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.ExternalTrees2Trees"
@@ -2329,16 +2413,18 @@ class ILSContractor(Algorithm):
 
     Options:
         alpha_resolution: Significance level for rejecting a species-level polytomy, that is,
-        for concluding that a triple has a real internal branch
+            for concluding that a triple has a real internal branch (default: 0.05)
         alpha_symmetry: Significance level for rejecting equality of the two discordant triple
-        topologies; rejection indicates reticulation rather than ILS, and such a resolution is
-        kept
+            topologies; rejection indicates reticulation rather than ILS, and such a resolution
+            is kept (default: 0.05)
         max_triples_per_edge: Maximum number of triples to sample per edge (0: use all)
+            (default: 1000)
         min_signal_fraction: Contract an edge unless at least this proportion of the rooted
-        triples that it resolves carry signal that ILS alone cannot explain (0: off)
+            triples that it resolves carry signal that ILS alone cannot explain (0: off)
+            (default: 0.5)
         min_trees_per_triple: Minimum number of trees that must resolve a triple before it is
-        tested
-        seed: Seed used when sampling triples, for reproducibility
+            tested (default: 10)
+        seed: Seed used when sampling triples, for reproducibility (default: 42)
 
     Cite: Sayyari and Mirarab 2018
     """
@@ -2393,9 +2479,9 @@ class LooseAndLacy(Algorithm):
     Trees -> Trees.
 
     Options:
-        species_definition: Species definition to use
-        trait_number: Number of specific trait to use
-        use_all_traits: Use all traits
+        species_definition: Species definition to use (default: Both)
+        trait_number: Number of specific trait to use (default: 1)
+        use_all_traits: Use all traits (default: False)
 
     Cite: Hoppe et al 2019
     """
@@ -2425,7 +2511,7 @@ class NetworkFilter(Algorithm):
 
     Options:
         filter_by: Keep only phylogenies of the selected class: Tree (no reticulations), normal
-        network, tree-child Network, tree-based-network or None (unfiltered)
+            network, tree-child Network, tree-based-network or None (unfiltered) (default: None)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.NetworkFilter"
@@ -2478,17 +2564,18 @@ class PhyloFusion(Algorithm):
     Trees -> Trees.
 
     Options:
-        clade_reduction: improve performance using clade reduction
+        clade_reduction: improve performance using clade reduction (default: True)
         edge_weights: How to fit network branch lengths from the input trees: None, Average,
-        LeastSquares (recommended), LeastAbsolute, or LeastAbsoluteZeroReticulations (forces
-        reticulate edges to length 0)
+            LeastSquares (recommended), LeastAbsolute, or LeastAbsoluteZeroReticulations (forces
+            reticulate edges to length 0) (default: LeastSquares)
         group_non_separated: improve performance by grouping taxa that are not separated by a
-        non-trivial edge
+            non-trivial edge (default: True)
         missing_taxa_heuristic: apply missing-taxa heuristic to reduce hybridization number
-        mutual_refinement: mutually refine input trees
-        only_one_network: Report only one network
+            (default: True)
+        mutual_refinement: mutually refine input trees (default: True)
+        only_one_network: Report only one network (default: True)
         reticulate_placement: Prefer reticulations that are closer to the root (Earlier), closer
-        to leaves (Later) or avoid short-cut edges (Normal)
+            to leaves (Later) or avoid short-cut edges (Normal) (default: Normal)
 
     Cite: Zhang et al 2024
     """
@@ -2517,11 +2604,11 @@ class RerootOrReorderTrees(Algorithm):
     Trees -> Trees.
 
     Options:
-        out_group_taxa: the list of outgroup taxa
-        rearrange_by: determine how to rearrange
-        reorder: determine how to reorder
-        rescale: rescale each tree to total length of 100
-        root_by: determine how to reroot
+        out_group_taxa: the list of outgroup taxa (default: [])
+        rearrange_by: determine how to rearrange (default: Off)
+        reorder: determine how to reorder (default: Off)
+        rescale: rescale each tree to total length of 100 (default: False)
+        root_by: determine how to reroot (default: Off)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.RerootOrReorderTrees"
@@ -2530,11 +2617,11 @@ class RerootOrReorderTrees(Algorithm):
     _option_names = {"out_group_taxa": "OutGroupTaxa", "rearrange_by": "RearrangeBy", "reorder": "Reorder", "rescale": "Rescale", "root_by": "RootBy"}
     citation = ''
 
-    def __init__(self, *, out_group_taxa: object | None = None, rearrange_by: Literal['Off', 'RotateChildren', 'RotateSubTrees', 'ReverseChildren', 'ReverseSubTrees'] | None = None, reorder: Literal['Off', 'ByTaxa', 'Lexicographically', 'ReverseOrder', 'LadderizedUp', 'LadderizedDown', 'LadderizedRandom', 'Stabilize'] | None = None, rescale: bool | None = None, root_by: Literal['Off', 'MidPoint', 'OutGroup'] | None = None) -> None:
+    def __init__(self, *, out_group_taxa: Sequence[str] | None = None, rearrange_by: Literal['Off', 'RotateChildren', 'RotateSubTrees', 'ReverseChildren', 'ReverseSubTrees'] | None = None, reorder: Literal['Off', 'ByTaxa', 'Lexicographically', 'ReverseOrder', 'LadderizedUp', 'LadderizedDown', 'LadderizedRandom', 'Stabilize'] | None = None, rescale: bool | None = None, root_by: Literal['Off', 'MidPoint', 'OutGroup'] | None = None) -> None:
         super().__init__(out_group_taxa=out_group_taxa, rearrange_by=rearrange_by, reorder=reorder, rescale=rescale, root_by=root_by)
 
 
-def reroot_or_reorder_trees(data, *, out_group_taxa: object | None = None, rearrange_by: Literal['Off', 'RotateChildren', 'RotateSubTrees', 'ReverseChildren', 'ReverseSubTrees'] | None = None, reorder: Literal['Off', 'ByTaxa', 'Lexicographically', 'ReverseOrder', 'LadderizedUp', 'LadderizedDown', 'LadderizedRandom', 'Stabilize'] | None = None, rescale: bool | None = None, root_by: Literal['Off', 'MidPoint', 'OutGroup'] | None = None, progress: bool = False):
+def reroot_or_reorder_trees(data, *, out_group_taxa: Sequence[str] | None = None, rearrange_by: Literal['Off', 'RotateChildren', 'RotateSubTrees', 'ReverseChildren', 'ReverseSubTrees'] | None = None, reorder: Literal['Off', 'ByTaxa', 'Lexicographically', 'ReverseOrder', 'LadderizedUp', 'LadderizedDown', 'LadderizedRandom', 'Stabilize'] | None = None, rescale: bool | None = None, root_by: Literal['Off', 'MidPoint', 'OutGroup'] | None = None, progress: bool = False):
     """Reroot or reorder all trees.
 
     See :class:`RerootOrReorderTrees` for the options.
@@ -2548,7 +2635,7 @@ class RootedConsensusTree(Algorithm):
     Trees -> Trees.
 
     Options:
-        consensus: Consensus method to use
+        consensus: Consensus method to use (default: Majority)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.RootedConsensusTree"
@@ -2575,7 +2662,7 @@ class TreeSelector(Algorithm):
     Trees -> Trees.
 
     Options:
-        which: Which tree to use
+        which: Which tree to use (default: 1)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.TreeSelector"
@@ -2603,6 +2690,7 @@ class TreesConcordanceFilter(Algorithm):
 
     Options:
         min_concordance: Minimum percentage of trees that any must be compatible with to remain
+            (default: 0.0)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.TreesConcordanceFilter"
@@ -2629,10 +2717,10 @@ class TreesEdgesFilter(Algorithm):
     Trees -> Trees.
 
     Options:
-        min_confidence: Keep only edges that have this minimum confidence value
-        min_edge_length: Keep only edges that have this minimum length
-        rescale: rescale each tree to total length of 100
-        uniform_edge_lengths: Change all edge weights to 1
+        min_confidence: Keep only edges that have this minimum confidence value (default: 0.0)
+        min_edge_length: Keep only edges that have this minimum length (default: 0.0)
+        rescale: rescale each tree to total length of 100 (default: False)
+        uniform_edge_lengths: Change all edge weights to 1 (default: False)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.TreesEdgesFilter"
@@ -2659,7 +2747,7 @@ class TreesFilter(Algorithm):
     Trees -> Trees.
 
     Options:
-        disabled_trees: List of trees currently disabled
+        disabled_trees: List of trees currently disabled (default: [])
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.TreesFilter"
@@ -2668,11 +2756,11 @@ class TreesFilter(Algorithm):
     _option_names = {"disabled_trees": "DisabledTrees"}
     citation = ''
 
-    def __init__(self, *, disabled_trees: object | None = None) -> None:
+    def __init__(self, *, disabled_trees: Sequence[str] | None = None) -> None:
         super().__init__(disabled_trees=disabled_trees)
 
 
-def trees_filter(data, *, disabled_trees: object | None = None, progress: bool = False):
+def trees_filter(data, *, disabled_trees: Sequence[str] | None = None, progress: bool = False):
     """Filter trees.
 
     See :class:`TreesFilter` for the options.
@@ -2686,9 +2774,10 @@ class TreesFilterMore(Algorithm):
     Trees -> Trees.
 
     Options:
-        min_number_of_taxa: Keep only trees that have at least this number of taxa
-        min_total_tree_length: Keep only trees that have at least this total length
-        require_all_taxa: Keep only trees that have the full set of taxa
+        min_number_of_taxa: Keep only trees that have at least this number of taxa (default: 1)
+        min_total_tree_length: Keep only trees that have at least this total length (default:
+            0.0)
+        require_all_taxa: Keep only trees that have the full set of taxa (default: False)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.TreesFilterMore"
@@ -2715,7 +2804,7 @@ class UniqueTopologies(Algorithm):
     Trees -> Trees.
 
     Options:
-        unrooted: Ignore location of root
+        unrooted: Ignore location of root (default: False)
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.UniqueTopologies"

@@ -24,6 +24,7 @@ import numpy as np
 
 from . import _convert
 from ._jvm import start
+from .provenance import CONSTRUCTED, Step
 
 
 def _java():
@@ -32,6 +33,39 @@ def _java():
     import splitstree6.data as d
     import jloda.phylo as p
     return d, p
+
+
+# ------------------------------------------------------------------ shared behaviour
+
+
+class _Block:
+    """What every data block has: the step that produced it, and what follows from that."""
+
+    _step: Step = CONSTRUCTED
+
+    def history(self) -> list[Step]:
+        """The steps that produced this block, oldest first; see :mod:`splitstree.provenance`."""
+        from .provenance import history
+        return history(self)
+
+    def methods(self) -> str:
+        """A methods paragraph, with references, for the analysis that produced this block."""
+        from .provenance import methods
+        return methods(self)
+
+    def _derived(self, other):
+        """A block made from this one in Python (a subset), which starts a new history."""
+        other._step = Step(path=f"derived from {self!r} in Python")
+        return other
+
+
+def _need(module: str, extra: str):
+    import importlib
+    try:
+        return importlib.import_module(module)
+    except ImportError:
+        raise ImportError(f"this needs {module.split('.')[0]}, an optional dependency of "
+                          f'splitstree:\n    pip install "splitstree[{extra}]"') from None
 
 
 # --------------------------------------------------------------------------- taxa
@@ -95,8 +129,12 @@ def _as_taxa(taxa, n: int, what: str) -> Taxa:
 # ---------------------------------------------------------------------- distances
 
 
-class Distances:
-    """A symmetric distance matrix over a set of taxa."""
+class Distances(_Block):
+    """A symmetric distance matrix over a set of taxa.
+
+    ``Distances(matrix, labels)`` from any square array-like; ``matrix`` is the
+    read-only numpy view, ``to_pandas()`` the labelled one.
+    """
 
     def __init__(self, matrix=None, taxa=None, *, check: bool = True, _block=None, _taxa=None):
         d, _ = _java()
@@ -131,6 +169,39 @@ class Distances:
     def __repr__(self) -> str:
         return f"Distances({len(self)} taxa)"
 
+    def distance(self, a: str, b: str) -> float:
+        """The distance between two taxa, by label."""
+        return float(self.matrix[self.taxa.index(a), self.taxa.index(b)])
+
+    def subset(self, labels) -> "Distances":
+        """The distances between the given taxa only, in the order given."""
+        idx = [self.taxa.index(x) for x in labels]
+        return self._derived(Distances(self.matrix[np.ix_(idx, idx)], [self.taxa[i] for i in idx]))
+
+    def to_pandas(self):
+        """A labelled ``pandas.DataFrame`` (needs pandas)."""
+        pd = _need("pandas", "pandas")
+        return pd.DataFrame(np.array(self.matrix), index=list(self.taxa.labels),
+                            columns=list(self.taxa.labels))
+
+    @classmethod
+    def from_pandas(cls, frame, *, check: bool = True) -> "Distances":
+        """From a square ``DataFrame`` whose index holds the taxon labels."""
+        if list(frame.index) != list(frame.columns):
+            raise ValueError("the DataFrame's index and columns must hold the same labels, in the same order")
+        return cls(frame.to_numpy(dtype=np.float64), [str(x) for x in frame.index], check=check)
+
+    def _repr_html_(self) -> str:
+        n = len(self)
+        if n > 30:
+            return f"<pre>{self!r}</pre>"
+        head = "".join(f"<th>{_html(x)}</th>" for x in self.taxa.labels)
+        rows = "".join(
+            f"<tr><th>{_html(self.taxa[i])}</th>"
+            + "".join(f"<td>{self.matrix[i, j]:.4g}</td>" for j in range(n)) + "</tr>"
+            for i in range(n))
+        return f"<table><tr><th></th>{head}</tr>{rows}</table>"
+
 
 def _check_distances(a: np.ndarray) -> None:
     if a.ndim != 2 or a.shape[0] != a.shape[1]:
@@ -157,8 +228,12 @@ def _check_distances(a: np.ndarray) -> None:
 # --------------------------------------------------------------------- characters
 
 
-class Characters:
-    """An alignment: one equal-length sequence per taxon."""
+class Characters(_Block):
+    """An alignment: one equal-length sequence per taxon.
+
+    ``Characters(["ACGT...", ...], labels, datatype="DNA")``, or from a dict, a
+    Biopython alignment or a file (:func:`splitstree.read`).
+    """
 
     def __init__(self, sequences=None, taxa=None, *, datatype: str | None = None,
                  _block=None, _taxa=None):
@@ -213,6 +288,38 @@ class Characters:
     def __repr__(self) -> str:
         return f"Characters({len(self)} taxa x {self.nchar} sites, {self.datatype})"
 
+    def to_dict(self) -> dict[str, str]:
+        """Label -> sequence, in taxon order."""
+        return dict(zip(self.taxa.labels, self.sequences))
+
+    @classmethod
+    def from_dict(cls, sequences: dict, *, datatype: str | None = None) -> "Characters":
+        """From a mapping of label -> sequence."""
+        return cls(list(sequences.values()), list(sequences.keys()), datatype=datatype)
+
+    @classmethod
+    def from_biopython(cls, alignment, *, datatype: str | None = None) -> "Characters":
+        """From a Biopython ``MultipleSeqAlignment`` (or any iterable of records with
+        ``.id`` and ``.seq``)."""
+        records = list(alignment)
+        return cls([str(r.seq) for r in records], [str(r.id) for r in records], datatype=datatype)
+
+    def to_biopython(self):
+        """A Biopython ``MultipleSeqAlignment`` (needs biopython)."""
+        align = _need("Bio.Align", "bio")
+        seq = _need("Bio.Seq", "bio")
+        record = _need("Bio.SeqRecord", "bio")
+        return align.MultipleSeqAlignment(
+            [record.SeqRecord(seq.Seq(s), id=t, description="")
+             for t, s in zip(self.taxa.labels, self.sequences)])
+
+    def subset(self, labels) -> "Characters":
+        """The rows of the given taxa only, in the order given."""
+        idx = [self.taxa.index(x) for x in labels]
+        seqs = self.sequences
+        return self._derived(Characters([seqs[i] for i in idx], [self.taxa[i] for i in idx],
+                                        datatype=self.datatype))
+
 
 # -------------------------------------------------------------------------- splits
 
@@ -236,8 +343,12 @@ class Split:
         return "Split({" + ", ".join(sorted(small)) + "}" + f", weight={self.weight:g})"
 
 
-class Splits(Sequence):
-    """A set of splits, with the circular ordering and fit that produced them."""
+class Splits(_Block, Sequence):
+    """A set of splits, with the circular ordering and fit that produced them.
+
+    Each split is a :class:`Split` - a bipartition of the taxon *labels*, with a weight
+    and a confidence. ``plot()`` draws the split network as SplitsTree does.
+    """
 
     def __init__(self, *, _block=None, _taxa=None):
         self._block, self.taxa = _block, _taxa
@@ -286,12 +397,58 @@ class Splits(Sequence):
     def __repr__(self) -> str:
         return f"Splits({len(self)} splits, {len(self.taxa)} taxa, fit={self.fit:g}, {self.compatibility})"
 
+    def nontrivial(self) -> list[Split]:
+        """The splits that separate at least two taxa from at least two others."""
+        return [x for x in self if not x.is_trivial()]
+
+    def to_matrix(self) -> np.ndarray:
+        """``(n_splits, n_taxa)`` 0/1 array: row i has a 1 for each taxon on side ``a``."""
+        labels = self.taxa.labels
+        out = np.zeros((len(self), len(labels)), dtype=np.int8)
+        for i, x in enumerate(self):
+            for t in x.a:
+                out[i, labels.index(t)] = 1
+        return out
+
+    def to_pandas(self):
+        """One row per split: the smaller side, its size, weight and confidence (needs pandas)."""
+        pd = _need("pandas", "pandas")
+        rows = []
+        for x in self:
+            small = x.a if len(x.a) <= len(x.b) else x.b
+            rows.append({"side": tuple(sorted(small)), "size": len(small),
+                         "weight": x.weight, "confidence": x.confidence})
+        return pd.DataFrame(rows)
+
+    def layout(self, method: str = "outline", *, use_weights: bool = True):
+        """Node coordinates for drawing; see :func:`splitstree.layout.splits_layout`."""
+        from .layout import splits_layout
+        return splits_layout(self, method=method, use_weights=use_weights)
+
+    def plot(self, **kw):
+        """Draw the split network with matplotlib; see :func:`splitstree.plot.plot_splits`."""
+        from .plot import plot_splits
+        return plot_splits(self, **kw)
+
+    def to_networkx(self, method: str = "outline", *, use_weights: bool = True):
+        """The split network as an undirected ``networkx.Graph`` (needs networkx).
+
+        Nodes carry ``pos`` and ``taxa``; edges carry ``split``, the zero-based index of
+        the split they represent, and ``weight``, that split's weight.
+        """
+        return _layout_to_networkx(self.layout(method, use_weights=use_weights),
+                                   directed=False, splits=self)
+
 
 # --------------------------------------------------------------------------- trees
 
 
-class Trees(Sequence):
-    """A list of phylogenetic trees or rooted networks, as Newick."""
+class Trees(_Block, Sequence):
+    """A list of phylogenetic trees or rooted networks, as Newick.
+
+    ``Trees(["((a,b),c);", ...])`` from strings; ``trees[i]`` is the Newick of tree ``i``
+    (zero-based), and ``plot(i)`` draws it.
+    """
 
     def __init__(self, newick=None, taxa=None, *, rooted: bool | None = None,
                  _block=None, _taxa=None):
@@ -326,14 +483,24 @@ class Trees(Sequence):
             # doing it here is what makes a Trees built from strings equivalent to one read
             # from a file.
             index = {label: i + 1 for i, label in enumerate(self.taxa.labels)}
-            for t in trees:
+            label_sets = []
+            for k, t in enumerate(trees):
+                found = set()
                 for v in t.nodes():
                     lab = t.getLabel(v)
                     if lab is not None and str(lab) in index:
                         t.addTaxon(v, index[str(lab)])
+                        found.add(str(lab))
+                label_sets.append(found)
+                if t.getName() is None or not str(t.getName()).strip():
+                    t.setName(f"tree-{k + 1}")
                 self._block.getTrees().add(t)
-            if rooted is not None:
-                self._block.setRooted(bool(rooted))
+            # the three flags NewickReader sets, set the same way, so that the algorithms
+            # that check them (LSATree wants a reticulated block, ClusterNetwork a
+            # non-partial one) treat this block as they would the same file
+            self._block.setRooted(True if rooted is None else bool(rooted))
+            self._block.setReticulated(any(bool(t.hasReticulateEdges()) for t in trees))
+            self._block.setPartial(len({frozenset(x) for x in label_sets}) > 1)
         self._newick: tuple[str, ...] | None = None
 
     @property
@@ -366,12 +533,47 @@ class Trees(Sequence):
         kind = "networks" if self.reticulated else "trees"
         return f"Trees({len(self)} {kind}, {len(self.taxa)} taxa, rooted={self.rooted})"
 
+    def layout(self, which: int = 0, *, layout: str = "rectangular", scaling: str = "to_scale"):
+        """Node coordinates for drawing tree ``which``; see :func:`splitstree.layout.tree_layout`."""
+        from .layout import tree_layout
+        return tree_layout(self, which, layout=layout, scaling=scaling)
+
+    def plot(self, which: int = 0, **kw):
+        """Draw tree ``which`` with matplotlib; see :func:`splitstree.plot.plot_tree`."""
+        from .plot import plot_tree
+        return plot_tree(self, which, **kw)
+
+    def to_networkx(self, which: int = 0):
+        """Tree ``which`` as a ``networkx.DiGraph``, edges directed away from the root
+        (needs networkx). Nodes carry ``taxa`` and ``label``; edges carry ``weight``
+        and ``reticulate``."""
+        start()
+        nx = _need("networkx", "networkx")
+        tree = self._block.getTree(which + 1)
+        g = nx.DiGraph()
+        ids = {}
+        for i, v in enumerate(tree.nodes()):
+            ids[v.getId()] = i
+            taxa = tuple(self.taxa.labels[int(t) - 1] for t in tree.getTaxa(v))
+            label = tree.getLabel(v)
+            g.add_node(i, taxa=taxa, label=None if label is None else str(label))
+        for e in tree.edges():
+            g.add_edge(ids[e.getSource().getId()], ids[e.getTarget().getId()],
+                       weight=float(tree.getWeight(e)),
+                       reticulate=bool(tree.isReticulateEdge(e)))
+        g.graph["root"] = ids[tree.getRoot().getId()] if tree.getRoot() is not None else None
+        return g
+
 
 # ------------------------------------------------------------------------- network
 
 
-class Network:
-    """A phylogenetic network as a graph: nodes, edges and their labels."""
+class Network(_Block):
+    """A phylogenetic network as a graph: nodes, edges and their labels.
+
+    Produced by the haplotype- and distance-network methods (median joining, minimum
+    spanning network, PCoA, ...). ``plot()`` draws it; ``to_networkx()`` hands it on.
+    """
 
     def __init__(self, *, _block=None, _taxa=None):
         self._block, self.taxa = _block, _taxa
@@ -393,3 +595,91 @@ class Network:
 
     def __repr__(self) -> str:
         return f"Network({self.n_nodes} nodes, {self.n_edges} edges)"
+
+    @property
+    def network_type(self) -> str:
+        """What kind of network SplitsTree considers this, e.g. ``'HaplotypeNetwork'``."""
+        return str(self._block.getNetworkType())
+
+    def layout(self):
+        """Node coordinates for drawing; see :func:`splitstree.layout.network_layout`."""
+        from .layout import network_layout
+        return network_layout(self)
+
+    def plot(self, **kw):
+        """Draw the network with matplotlib; see :func:`splitstree.plot.plot_network`."""
+        from .plot import plot_network
+        return plot_network(self, **kw)
+
+    def to_networkx(self):
+        """The network as an undirected ``networkx.Graph`` (needs networkx).
+
+        Nodes carry ``taxa`` and ``label``, and ``states`` - the sequence - where
+        SplitsTree recorded one. Edges carry ``weight``, and ``sites`` - the one-based
+        alignment positions that differ across the edge, as SplitsTree labels them - in a
+        haplotype network or a minimum spanning network computed from an alignment.
+        """
+        start()
+        nx = _need("networkx", "networkx")
+        from splitstree6.data import NetworkBlock
+        graph = self._block.getGraph()
+        g = nx.Graph()
+        ids = {}
+        labels = self.taxa.labels
+        for i, v in enumerate(graph.nodes()):
+            ids[v.getId()] = i
+            taxa = tuple(labels[int(t) - 1] for t in graph.getTaxa(v))
+            label = graph.getLabel(v)
+            attrs = {"taxa": taxa, "label": None if label is None else str(label)}
+            states = self._block.getNodeData(v).get(NetworkBlock.NODE_STATES_KEY)
+            if states is not None:
+                attrs["states"] = str(states)
+            g.add_node(i, **attrs)
+        for e in graph.edges():
+            attrs = {"weight": float(graph.getWeight(e))}
+            sites = self._block.getEdgeData(e).get(NetworkBlock.EDGE_SITES_KEY)
+            if sites is not None:
+                attrs["sites"] = str(sites)
+            g.add_edge(ids[e.getSource().getId()], ids[e.getTarget().getId()], **attrs)
+        return g
+
+
+# -------------------------------------------------------------------------- report
+
+
+class Report(str):
+    """The text a report algorithm produces (delta score, phi test, Shapley values, ...).
+
+    A plain ``str`` in every respect; it also remembers how it was produced, so that
+    :func:`splitstree.methods` can describe it.
+    """
+
+    _step: Step = CONSTRUCTED
+
+    def history(self) -> list[Step]:
+        from .provenance import history
+        return history(self)
+
+
+# ------------------------------------------------------------------------- helpers
+
+
+def _html(text) -> str:
+    import html
+    return html.escape(str(text))
+
+
+def _layout_to_networkx(layout, *, directed: bool, splits=None):
+    nx = _need("networkx", "networkx")
+    g = nx.DiGraph() if directed else nx.Graph()
+    for i in range(layout.n_nodes):
+        g.add_node(i, pos=tuple(layout.points[i]), taxa=layout.taxa[i])
+    weights = splits.weights() if splits is not None else None
+    for k, (u, v) in enumerate(layout.edges):
+        attrs = {}
+        if layout.edge_split is not None:
+            attrs["split"] = int(layout.edge_split[k])
+            if weights is not None and 0 <= layout.edge_split[k] < len(weights):
+                attrs["weight"] = float(weights[layout.edge_split[k]])
+        g.add_edge(int(u), int(v), **attrs)
+    return g

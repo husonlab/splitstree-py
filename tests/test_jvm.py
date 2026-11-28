@@ -160,3 +160,36 @@ def test_algorithm_chatter_is_captured():
     d = st.Distances(a, list("abcde"))
     NeighborNet().compute(ProgressPercentage(), d.taxa._block, d._block, SplitsBlock())
     assert "NNet algorithm" in st.java_messages()
+
+
+def test_apple_python_is_refused_before_the_jvm_can_crash_it(monkeypatch):
+    """Measured 2026-11-28: Xcode's /usr/bin/python3 dies with SIGBUS when a JVM starts."""
+    import sys
+    from splitstree import _jvm
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "executable", "/Applications/Xcode.app/Contents/Developer/"
+                        "Library/Frameworks/Python3.framework/Versions/3.9/bin/python3")
+    monkeypatch.delenv("SPLITSTREE_ALLOW_APPLE_PYTHON", raising=False)
+    with pytest.raises(st.SplitsTreeError, match="Apple's own Python"):
+        _jvm._refuse_apple_python()
+    monkeypatch.setenv("SPLITSTREE_ALLOW_APPLE_PYTHON", "1")
+    _jvm._refuse_apple_python()                    # the override lets it through
+
+
+def test_macos_jvm_discovery_filters_by_architecture(monkeypatch):
+    """java_home -a does not filter on macOS 26; the plist from java_home -X is used."""
+    import plistlib
+    import subprocess
+    from splitstree import _jvm
+    entries = [{"JVMArch": "arm64", "JVMVersion": "23", "JVMHomePath": "/jdk/arm23"},
+               {"JVMArch": "x86_64", "JVMVersion": "22.0.1", "JVMHomePath": "/jdk/x86-22"},
+               {"JVMArch": "x86_64", "JVMVersion": "17.0.2", "JVMHomePath": "/jdk/x86-17"},
+               {"JVMArch": "x86_64", "JVMVersion": "1.8.0_131", "JVMHomePath": "/jdk/x86-8"}]
+
+    class Done:
+        stdout = plistlib.dumps(entries)
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(_jvm, "interpreter_arch", lambda: "x86_64")
+    found = [str(p) for _, p in _jvm._macos_installed_jvms()]
+    assert found == ["/jdk/x86-22", "/jdk/x86-17"]

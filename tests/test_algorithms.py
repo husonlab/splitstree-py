@@ -11,6 +11,7 @@ import pytest
 
 import splitstree as st
 from splitstree._algorithm import Algorithm
+from splitstree._bootstrap import BootstrapAlgorithm
 
 ALL = [getattr(st.algorithms, n) for n in st.algorithms.__all__
        if inspect.isclass(getattr(st.algorithms, n))]
@@ -35,7 +36,8 @@ def data():
 # --------------------------------------------------------------- the surface
 
 def test_the_expected_number_of_algorithms_is_generated():
-    assert len(ALL) == 86, f"generated {len(ALL)}; regenerate and update this number deliberately"
+    # 86 against SplitsTree of 2026-08-19; 87 since 6.11.0, which added ShaveFilter
+    assert len(ALL) == 87, f"generated {len(ALL)}; regenerate and update this number deliberately"
 
 
 def test_every_algorithm_has_both_a_class_and_a_function():
@@ -89,7 +91,7 @@ def test_an_unknown_option_is_rejected_by_name():
 
 
 def test_a_bad_enum_value_lists_the_legal_ones():
-    with pytest.raises(ValueError, match=r"is not one of \['GradientProjection'"):
+    with pytest.raises(ValueError, match=r"is not one of \['ActiveSet', 'SplitsTree4'\]"):
         st.NeighborNet(inference_algorithm="Nonsense")._new_java()
 
 
@@ -108,8 +110,14 @@ def test_algorithms_run_and_agree_with_java(data):
 
 
 def test_options_change_the_answer_or_at_least_are_honoured(data):
+    # the choices are read from the generated signature, not listed here: SplitsTree 6.11.0
+    # removed GradientProjection and APGD, and a hard-coded list went stale with it
+    import typing
     d = data["DistancesBlock"]
-    for algorithm in ("GradientProjection", "ActiveSet", "APGD", "SplitsTree4"):
+    hint = inspect.signature(st.NeighborNet).parameters["inference_algorithm"].annotation
+    choices = typing.get_args(typing.get_args(eval(hint, vars(st.algorithms)))[0])
+    assert choices == ("ActiveSet", "SplitsTree4")
+    for algorithm in choices:
         out = st.neighbor_net(d, inference_algorithm=algorithm)
         assert len(out) == 7, f"{algorithm} gave {len(out)} splits"
 
@@ -130,15 +138,11 @@ def test_chaining_blocks_between_algorithms(data):
 # smoke test below rather than by reading, and each is a SplitsTree-side constraint
 # rather than a gap in this package. Reported to Daniel 2026-08-18.
 NEEDS_WORKFLOW = {
-    # The bootstraps need the original alignment AND the chain of algorithms between it and
-    # their input, so each replicate can be pushed through the same pipeline. That is more
-    # than an extra data block, so IUsesCharacters does not cover them; see 50_todo.md in
-    # splitstree6.
-    "BootstrapSplits": "needs the workflow: resamples the alignment and replays the pipeline",
-    "BootstrapTreeSplits": "needs the workflow: resamples the alignment and replays the pipeline",
-    "BootstrapTree": "needs the workflow: resamples the alignment and replays the pipeline",
-    # MedianJoining, MinSpanningNetwork and MinSpanningTree used to be here too. They now
-    # take the characters explicitly (IUsesCharacters) and run standalone.
+    # Empty, and worth keeping so the next algorithm that needs more than its input has a
+    # place to go. MedianJoining, MinSpanningNetwork and MinSpanningTree left when they
+    # took the characters explicitly (IUsesCharacters); the three bootstraps left when
+    # they took the alignment AND the pipeline explicitly - they are covered by
+    # test_bootstrap.py, which has to supply both, so the smoke test below skips them.
 }
 
 NEEDS_EXTERNAL_PROGRAM = {
@@ -146,36 +150,50 @@ NEEDS_EXTERNAL_PROGRAM = {
 }
 
 NEEDS_OTHER_INPUT = {
-    "ILSContractor": "requires rooted trees; the fixture is unrooted",
+    # algorithms that none of the canonical inputs in conftest.py suits, with the reason;
+    # each was established by running it on all of them (2026-11-28)
+    "ILSContractor": "needs at least 10 rooted gene trees (it says: too few trees: 2 < 10)",
+    "LooseAndLacy": "needs trees whose taxa carry traits; no bundled tree file has any",
 }
 
 
 @pytest.mark.parametrize("cls", ALL, ids=lambda c: c.__name__)
-def test_every_algorithm_runs_or_says_why_not(cls, data):
-    """A smoke test of the whole catalogue on canonical input.
+def test_every_algorithm_runs_or_says_why_not(cls, canonical):
+    """A smoke test of the whole catalogue on canonical inputs.
 
-    Not every algorithm applies to a five-taxon fixture, so isApplicable returning false
-    is an acceptable outcome. So is an algorithm that needs an external program, or a
-    kind of input this fixture does not provide. What is NOT acceptable is an unexplained
-    Java exception - that is either a SplitsTree defect or a gap in this package, and
-    either way it should be looked at rather than absorbed.
+    Each algorithm is tried on every canonical input of its kind (conftest.py: DNA,
+    protein and binary characters; unrooted, rooted, partial and reticulate trees; a
+    haplotype and a distance network) and must RUN on at least one of them. Not being
+    applicable to some is fine; being applicable to none means either the fixture lacks
+    the input it needs - add one - or the algorithm cannot be run, which is worth knowing.
+    What is never acceptable is an unexplained Java exception.
     """
     name = cls.__name__
     if name in NEEDS_WORKFLOW:
         pytest.xfail(f"cannot run standalone: {NEEDS_WORKFLOW[name]}")
+    if issubclass(cls, BootstrapAlgorithm):
+        pytest.skip("needs an alignment and a pipeline; covered by test_bootstrap.py")
     if name in NEEDS_EXTERNAL_PROGRAM:
         pytest.skip("needs an external executable to be configured")
     if name in NEEDS_OTHER_INPUT:
         pytest.skip(NEEDS_OTHER_INPUT[name])
 
-    block = data.get(cls._from_block)
-    if block is None:
+    inputs = canonical.get(cls._from_block)
+    if not inputs:
         pytest.skip(f"no canonical input for {cls._from_block}")
-    try:
-        out = cls().apply(block)
-    except st.SplitsTreeError as ex:
-        pytest.skip(f"not applicable: {ex}")
-    assert out is not None
+    # stop at the first input it runs on: this is a smoke test, the golden answers check
+    # the results. (Trying every input also costs minutes: median joining on the twelve
+    # divergent primate sequences runs the JVM out of heap rather than finishing.)
+    refused = []
+    for block in inputs:
+        try:
+            out = cls().apply(block)
+        except st.SplitsTreeError as ex:
+            refused.append(f"{block!r}: {ex}")
+            continue
+        assert out is not None
+        return
+    pytest.fail(f"{name} applies to none of the canonical inputs:\n  " + "\n  ".join(refused))
 
 
 def test_autumn_does_not_leave_the_jvm_alive():

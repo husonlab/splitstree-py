@@ -11,3 +11,6 @@ dist/
 venv/
 .pytest_cache/
 .idea/
+
+# what the examples write
+examples/output/

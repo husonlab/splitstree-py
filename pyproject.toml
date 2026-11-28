@@ -9,13 +9,20 @@ description = "Phylogenetic trees and networks: the SplitsTree algorithms, from 
 readme = "README.md"
 requires-python = ">=3.9"
 license = "GPL-3.0-or-later"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Daniel H. Huson" }]
 keywords = ["phylogenetics", "phylogenetic networks", "splits", "neighbor-net", "bioinformatics"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Java",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
@@ -24,11 +31,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-bio = ["biopython>=1.80", "dendropy>=4.5", "networkx>=3.0"]
-dev = ["pytest>=7", "build", "pyyaml"]
+plot = ["matplotlib>=3.5"]
+pandas = ["pandas>=1.4"]
+networkx = ["networkx>=3.0"]
+bio = ["biopython>=1.80"]
+all = ["matplotlib>=3.5", "pandas>=1.4", "networkx>=3.0", "biopython>=1.80"]
+notebook = ["matplotlib>=3.5", "pandas>=1.4", "jupyterlab>=4"]
+dev = ["pytest>=7", "build", "twine", "matplotlib>=3.5", "pandas>=1.4", "networkx>=3.0",
+       "nbformat>=5", "nbclient>=0.7", "ipykernel>=6"]
 
 [project.urls]
 Homepage = "https://github.com/husonlab/splitstree-py"
+Documentation = "https://github.com/husonlab/splitstree-py/blob/main/docs/guide.md"
+Changelog = "https://github.com/husonlab/splitstree-py/blob/main/CHANGELOG.md"
 SplitsTree = "https://husonlab.github.io/splitstree6"
 
 [tool.setuptools.packages.find]
@@ -37,7 +52,15 @@ include = ["splitstree*"]
 # The jars are build artefacts of SplitsTree, not sources. They are absent from the
 # repository (see .gitignore) and put in place by tools/sync_jars.py before a build.
 [tool.setuptools.package-data]
-splitstree = ["jars/*.jar"]
+splitstree = ["jars/*.jar", "jars/build.json", "data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Which SplitsTree a release bundles. release.yml builds the jars from exactly these, and
+# refuses to publish if the result is not a tagged SplitsTree or if the generated
+# algorithm surface differs from the committed one. Update both, together with
+# algorithms.py and tests/golden/answers.json, in the commit that prepares a release.
+[tool.splitstree]
+splitstree6 = "v6.11.0"
+jloda3 = "main"

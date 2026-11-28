@@ -169,16 +169,43 @@ def _candidates() -> list[tuple[str, Path | None]]:
     found.append(("java on PATH", Path(launcher).resolve().parent.parent if launcher else None))
 
     if sys.platform == "darwin":
-        try:
-            out = subprocess.run(["/usr/libexec/java_home", "-v", str(MINIMUM_JAVA_VERSION) + "+",
-                                  "-a", interpreter_arch()],
-                                 capture_output=True, text=True, timeout=30)
-            home = out.stdout.strip()
-            found.append(("/usr/libexec/java_home", Path(home) if home else None))
-        except (OSError, subprocess.SubprocessError):
-            found.append(("/usr/libexec/java_home", None))
+        found += _macos_installed_jvms()
 
     return found
+
+
+def _macos_installed_jvms() -> list[tuple[str, Path | None]]:
+    """Every JDK macOS knows about whose architecture and version fit, newest first.
+
+    Not ``java_home -v 17+ -a <arch>``, which looks like the obvious call: measured on
+    2026-11-28 (macOS 26, fifteen JDKs installed) it returns the newest JDK whatever
+    ``-a`` says, so an x86_64 Python was offered an arm64 JVM and nothing else - with
+    two usable x86_64 JDKs installed. ``java_home -X`` lists them all with their
+    architecture, as a plist, and the filtering is done here.
+    """
+    import plistlib
+    label = "/usr/libexec/java_home -X"
+    try:
+        out = subprocess.run(["/usr/libexec/java_home", "-X"], capture_output=True, timeout=30)
+        entries = plistlib.loads(out.stdout) if out.stdout else []
+    except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException, ValueError):
+        return [(label, None)]
+
+    def major(entry) -> int:
+        v = str(entry.get("JVMVersion", "0"))
+        try:
+            m = int(v.split(".")[0].split("-")[0])
+            return int(v.split(".")[1]) if m == 1 else m
+        except (ValueError, IndexError):
+            return 0
+
+    fitting = [e for e in entries
+               if _canonical_arch(str(e.get("JVMArch", ""))) == interpreter_arch()
+               and major(e) >= MINIMUM_JAVA_VERSION and e.get("JVMHomePath")]
+    fitting.sort(key=major, reverse=True)
+    if not fitting:
+        return [(label, None)]
+    return [(label, Path(e["JVMHomePath"])) for e in fitting]
 
 
 def find_jvm() -> Jvm:
@@ -186,7 +213,8 @@ def find_jvm() -> Jvm:
     lines = []
     for source, home in _candidates():
         if home is None:
-            lines.append(f"  {source:<38} not set")
+            why = "none installed fits" if "java_home" in source else "not set"
+            lines.append(f"  {source:<38} {why}")
             continue
         jvm, why = _probe(home)
         if jvm is not None:
@@ -253,6 +281,20 @@ def find_jars() -> list[Path]:
     )
 
 
+def build_info(jars: list[Path] | None = None) -> dict:
+    """What ``tools/sync_jars.py`` recorded about the SplitsTree build the jars came from.
+
+    Empty for a jar directory that has no ``build.json`` - one assembled by hand, or
+    synced before the file existed - in which case Java falls back to the manifest.
+    """
+    import json
+    try:
+        directory = (jars or find_jars())[0].parent
+        return json.loads((directory / "build.json").read_text())
+    except (OSError, ValueError, IndexError, JarsNotFoundError):
+        return {}
+
+
 # --------------------------------------------------------------------------- lifecycle
 
 
@@ -291,6 +333,8 @@ def start() -> None:
     if _started:
         return
 
+    _refuse_apple_python()
+
     import jpype  # imported here so that `import splitstree` stays cheap
     import jpype.imports  # installs the import hook, so `from splitstree6.data import ...` works
 
@@ -300,6 +344,15 @@ def start() -> None:
     args = []
     if _config["heap"]:
         args.append(f"-Xmx{_config['heap']}")
+    build = build_info(jars)
+    if build.get("version"):
+        # what the installer build passes too; Version.VERSION reads it, and it is what
+        # SplitsTree writes into the files it saves and the methods text it produces
+        args.append(f"-Dapp.version={build['version']}")
+    # never a window, never a Dock icon: this process is a library's host, not an app
+    args.append("-Djava.awt.headless=true")
+    # ojAlgo prints a hardware-profile notice on first use; SplitsTree6.main sets this too
+    args.append("-Dshut.up.ojAlgo=true")
 
     # A list, not a joined string: JPype uses the right separator per platform, which
     # is ';' on Windows and ':' elsewhere. Joining it ourselves is a classic bug.
@@ -315,6 +368,32 @@ def start() -> None:
 
     if _config["quiet"]:
         silence_java_stderr()
+
+
+def _refuse_apple_python() -> None:
+    """Stop before loading a JVM into Apple's own Python, which it would crash.
+
+    Measured on 2026-11-28 (macOS 26, Apple silicon): ``/usr/bin/python3``, the Python 3.9
+    that comes with Xcode and the Command Line Tools, dies with SIGBUS inside the JVM's
+    code-heap allocation the moment JPype starts a JVM (OpenJDK 23, arm64). It takes the
+    process down - a notebook kernel just restarts - with no Python error at all. The
+    same JVM runs under Homebrew's Python 3.10 and 3.12 without trouble, so this is
+    Apple's interpreter, not the Python version. Set ``SPLITSTREE_ALLOW_APPLE_PYTHON=1``
+    to try anyway, for instance with a different JVM.
+    """
+    if sys.platform != "darwin" or os.environ.get("SPLITSTREE_ALLOW_APPLE_PYTHON"):
+        return
+    exe = os.path.realpath(sys.executable)
+    base = os.path.realpath(getattr(sys, "base_prefix", sys.prefix))
+    apple = ("/Applications/Xcode", "/Library/Developer/CommandLineTools", "/System/Library/")
+    if any(x.startswith(apple) for x in (exe, base)):
+        from .errors import SplitsTreeError
+        raise SplitsTreeError(
+            f"This is Apple's own Python ({exe}), and starting a JVM in it crashes the "
+            f"process (SIGBUS in the JVM's code heap; measured with OpenJDK 23 on Apple "
+            f"silicon). Use a Python from python.org, Homebrew or conda instead, e.g.\n"
+            f"    brew install python@3.12 && python3.12 -m venv .venv\n"
+            f"Set SPLITSTREE_ALLOW_APPLE_PYTHON=1 to try anyway.")
 
 
 def silence_java_stderr() -> None:
@@ -373,10 +452,16 @@ def _reinstall_capture() -> None:
 
     SplitsTree legitimately swaps System.err in places - Basic.hideSystemErr() around a
     noisy third-party call, for instance - and a swap that is not restored leaves capture
-    pointing at a stream nobody reads. Observed after running the whole algorithm
-    catalogue in sequence, though not reproducible from any single algorithm, so rather
-    than depend on finding the culprit this simply re-installs. Anything written while
-    someone else owned the stream is gone; nothing after this call is.
+    pointing at a stream nobody reads.
+
+    The cause was found on 2026-08-19: hideSystemErr/hideSystemOut save and replace a
+    GLOBAL field, and SplitsTree called them in SplitsBlockUtilities.computeCycle, which
+    parallel algorithms run on several threads at once - bootstrap_tree_splits lost the
+    stream every time with two or more threads. SplitsTree 6.11.0 removed the hiding from
+    computeCycle (2026-11-22, measured clean at 8 threads x 200 cycles), and nothing on the
+    compute path replaces System.err any more. This stays as a cheap safeguard against
+    the next code path that does. Anything written while someone else owned the stream is
+    gone; nothing after this call is.
     """
     if _capture_stream is None:
         return
