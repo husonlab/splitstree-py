@@ -67,7 +67,7 @@ def test_no_jvm_error_says_where_it_looked_and_how_to_fix(monkeypatch):
     text = str(e.value)
     assert "No usable Java runtime found" in text
     assert _jvm.interpreter_arch() in text            # says what it needs
-    assert "/definitely/not/a/jdk" in text            # says what it tried
+    assert str(Path("/definitely/not/a/jdk")) in text  # says what it tried
     assert "rejected:" in text                        # says why
     assert "JAVA_HOME" in text                        # says how to fix
 
@@ -162,6 +162,7 @@ def test_algorithm_chatter_is_captured():
     assert "NNet algorithm" in st.java_messages()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="realpath on Windows turns the POSIX path into C:\\...")
 def test_apple_python_is_refused_before_the_jvm_can_crash_it(monkeypatch):
     """Measured 2026-11-28: Xcode's /usr/bin/python3 dies with SIGBUS when a JVM starts."""
     import sys
@@ -191,5 +192,5 @@ def test_macos_jvm_discovery_filters_by_architecture(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: Done())
     monkeypatch.setattr(_jvm, "interpreter_arch", lambda: "x86_64")
-    found = [str(p) for _, p in _jvm._macos_installed_jvms()]
-    assert found == ["/jdk/x86-22", "/jdk/x86-17"]
+    found = [Path(p) for _, p in _jvm._macos_installed_jvms()]
+    assert found == [Path("/jdk/x86-22"), Path("/jdk/x86-17")]

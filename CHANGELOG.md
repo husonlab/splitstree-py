@@ -2,13 +2,13 @@
 
 ## Unreleased
 
-Against SplitsTree 6.11.0 (the jars of 6.11.0-2-g284f6249).
+Against SplitsTree 6.11.0 (the jars of 6.11.0-3-gdb87ade2). Needs Python 3.10 or later.
 
 ### Carried over from SplitsTree 6.11.0
 - Regenerated against 6.11.0: new `ShaveFilter`; F84 gains `ts_tv_ratio`; GTR gains
   `base_frequencies` and `set_base_frequencies`; NeighborNet's `inference_algorithm` is
   now `ActiveSet` or `SplitsTree4` (GradientProjection and APGD were removed); ten
-  corrected citations. Many default answers changed in 6.11.0 on purpose (see its release
+  corrected citations, and PhyloFusion's key is now Zhang et al 2026. Many default answers changed in 6.11.0 on purpose (see its release
   notes); the golden answers record the new ones.
 - `write()` asks for a complete Nexus file the way 6.11.0 expects. The prepend-taxa flag is
   now set by SplitsTree on every write, and the old workaround stopped working.
@@ -44,5 +44,6 @@ Against SplitsTree 6.11.0 (the jars of 6.11.0-2-g284f6249).
 - Names: `k2p_distance` (was `k2_p_distance`), `use_ml_distances` (was `use_ml__distances`).
 
 ### Tests
-- About 530 tests: every algorithm must run on some canonical input; 37 recorded answers;
+- About 530 tests: 80 of the 87 algorithms are run (not the four that call an external
+  program, `Mash`, `ILSContractor` or `LooseAndLacy`); 37 recorded answers;
   the examples and the notebook run; CI on Linux, macOS and Windows.

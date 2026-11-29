@@ -67,7 +67,7 @@ scripts and the notebook.
 | `test_jvm.py` | JVM discovery (architecture, version, macOS `java_home -X`), `configure` after start, stderr capture, the refusal of Apple's Python |
 | `test_blocks.py` | every block round-trips bit-exactly; validation names the offending entry; no element-wise transfer (a 1000 × 1000 round trip under 0.5 s) |
 | `test_io.py` | every writer for every block, read back where readable; Nexus written complete; with `SPLITSTREE_EXAMPLES` set, the whole SplitsTree `examples/` corpus |
-| `test_algorithms.py` | the generated surface (87 algorithms, snake_case, options); **every algorithm runs** on at least one canonical input |
+| `test_algorithms.py` | the generated surface (87 algorithms, snake_case, options); **77 of the 87 algorithms run** on at least one canonical input; the three bootstraps are tested in `test_bootstrap.py`, and seven are never run: four that call an external program, `Mash` (no genomes input), `ILSContractor` and `LooseAndLacy` |
 | `test_bootstrap.py` | the bootstraps: arguments, history, reproducibility, and **agreement with the same analysis built as a SplitsTree workflow** |
 | `test_interface.py` | datasets, history and methods text, layouts and drawing, conversions, array options, error conversion |
 | `test_golden.py` | **recorded answers** of 37 analyses on the bundled data |

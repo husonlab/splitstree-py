@@ -1021,8 +1021,7 @@ class ExternalDistance2Network(Algorithm):
             hack: put name of precomputed output file here) (default: cactus)
         executable_path: Runs an external distances-to-network algorithm
         keep_tmp_files: Keep temporary files (otherwise delete them after use) (default: False)
-        tmp_directory: Directory location for temporary files (default:
-            /var/folders/5t/vwdfb0j17rv9pn58vn5ygrjr0000gq/T/)
+        tmp_directory: Directory location for temporary files (default: <system temp directory>)
     """
 
     _java_class = "splitstree6.algorithms.distances.distances2network.ExternalDistance2Network"
@@ -2577,14 +2576,14 @@ class PhyloFusion(Algorithm):
         reticulate_placement: Prefer reticulations that are closer to the root (Earlier), closer
             to leaves (Later) or avoid short-cut edges (Normal) (default: Normal)
 
-    Cite: Zhang et al 2024
+    Cite: Zhang et al 2026
     """
 
     _java_class = "splitstree6.algorithms.trees.trees2trees.PhyloFusion"
     _from_block = "TreesBlock"
     _to_block = "TreesBlock"
     _option_names = {"clade_reduction": "CladeReduction", "edge_weights": "EdgeWeights", "group_non_separated": "GroupNonSeparated", "missing_taxa_heuristic": "MissingTaxaHeuristic", "mutual_refinement": "MutualRefinement", "only_one_network": "OnlyOneNetwork", "reticulate_placement": "ReticulatePlacement"}
-    citation = 'Zhang et al 2024; L. Zhang, B. Cetinkaya and D.H. Huson. PhyloFusion- Fast and easy fusion of rooted phylogenetic trees into a network, PLoS CompBio, 2026.'
+    citation = 'Zhang et al 2026; L. Zhang, B. Cetinkaya and D.H. Huson. PhyloFusion- Fast and easy fusion of rooted phylogenetic trees into a network, PLoS CompBio, 2026.'
 
     def __init__(self, *, clade_reduction: bool | None = None, edge_weights: Literal['LeastSquares', 'LeastAbsolute', 'LeastAbsoluteZeroReticulations', 'Average', 'None'] | None = None, group_non_separated: bool | None = None, missing_taxa_heuristic: bool | None = None, mutual_refinement: bool | None = None, only_one_network: bool | None = None, reticulate_placement: Literal['Normal', 'Earlier', 'Later', 'None'] | None = None) -> None:
         super().__init__(clade_reduction=clade_reduction, edge_weights=edge_weights, group_non_separated=group_non_separated, missing_taxa_heuristic=missing_taxa_heuristic, mutual_refinement=mutual_refinement, only_one_network=only_one_network, reticulate_placement=reticulate_placement)

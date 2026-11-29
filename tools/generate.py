@@ -100,7 +100,7 @@ def snake(name: str) -> str:
 def scan():
     """Every algorithm worth exposing, with everything needed to write its wrapper."""
     st.start()
-    from java.lang import Class as JClass
+    from java.lang import Class as JClass, System as JSystem
     from java.lang.reflect import Modifier
     from java.util.jar import JarFile
     from splitstree6.algorithms import IExperimental
@@ -109,6 +109,8 @@ def scan():
 
     jars = glob.glob(os.path.join(os.path.dirname(st.__file__), "jars", "*.jar"))
     jar = next(j for j in jars if "SplitsTree" in os.path.basename(j))
+    machine_paths = [(str(JSystem.getProperty(p) or ""), shown)
+                     for p, shown in (("java.io.tmpdir", "<system temp directory>"), ("user.home", "~"))]
 
     found = []
     for entry in JarFile(jar).entries():
@@ -155,7 +157,7 @@ def scan():
             elif kind in ("intArray", "doubleArray", "doubleSquareMatrix", "stringArray"):
                 shown = _array_default(kind, value)
             else:
-                shown = str(value)
+                shown = _machine_neutral(str(value), machine_paths)
             options.append({
                 "java": jname,
                 "py": snake(jname),
@@ -178,6 +180,24 @@ def scan():
         })
     _disambiguate(found)
     return sorted(found, key=lambda a: (a["from"], a["to"], a["name"]))
+
+
+def _machine_neutral(value: str, machine_paths) -> str:
+    """A default computed from the generating machine, shown as what it stands for.
+
+    ExternalDistance2Network's temp directory defaults to java.io.tmpdir, which is
+    /var/folders/<random>/T/ on one Mac and /tmp on a CI runner: written verbatim, it
+    published one machine's path and made the drift check fail on every other.
+    """
+    for path, shown in machine_paths:
+        stem = path.rstrip("/\\")
+        if not stem:
+            continue
+        if value.rstrip("/\\") == stem:
+            return shown
+        if value.startswith((stem + "/", stem + "\\")):
+            return shown + value[len(stem):]
+    return value
 
 
 def _array_default(kind: str, value) -> str:
