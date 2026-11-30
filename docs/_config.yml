@@ -1,0 +1,4 @@
+title: SplitsTree for Python
+description: User guide and algorithm reference
+theme: jekyll-theme-primer
+exclude: [development.md, publishing.md]
