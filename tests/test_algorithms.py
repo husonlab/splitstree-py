@@ -5,6 +5,7 @@ generated rather than when someone remembers to write a test.
 """
 
 import inspect
+import time
 
 import numpy as np
 import pytest
@@ -199,11 +200,18 @@ def test_every_algorithm_runs_or_says_why_not(cls, canonical):
 def test_autumn_does_not_leave_the_jvm_alive():
     """ProgressMover used to run a non-daemon thread in a while(true) that swallowed the
     interrupt from shutdownNow(), so any process that ran Autumn never exited. Fixed
-    2026-08-18; this asserts the thread is gone rather than that the answer is right."""
+    2026-08-18; this asserts the thread is gone rather than that the answer is right.
+
+    A Java thread pool can count as terminated a moment before its last thread has ended,
+    and once in CI that thread was seen here. A leak is a thread that does not end."""
     st.start()
     from java.lang import Thread as JThread
     trees = st.Trees(["((a,b),(c,(d,e)));", "((a,c),(b,(d,e)));"])
     st.AutumnAlgorithm().apply(trees)
-    lingering = [str(t.getName()) for t in JThread.getAllStackTraces().keySet()
-                 if not t.isDaemon() and str(t.getName()) != "main"]
+    threads = [t for t in JThread.getAllStackTraces().keySet()
+               if not t.isDaemon() and str(t.getName()) != "main"]
+    deadline = time.monotonic() + 10
+    for t in threads:
+        t.join(max(1, int(1000 * (deadline - time.monotonic()))))        # join(0) waits for ever
+    lingering = [f"{t.getName()} ({t.getState()})" for t in threads if t.isAlive()]
     assert not lingering, f"non-daemon threads left running: {lingering}"
