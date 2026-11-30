@@ -123,7 +123,7 @@ The jars are build artefacts of SplitsTree and are not kept in git. Build
 python tools/sync_jars.py ~/IdeaProjects/apps/splitstree6   # jars + build.json
 python tools/generate.py                                    # algorithms.py + docs/algorithms.md
 pip install -e ".[dev]"
-pytest                                                      # ~530 tests, about 15 s
+pytest                                                      # ~610 tests, about 20 s
 ```
 
 [docs/development.md](docs/development.md) covers how the package is built, what each test

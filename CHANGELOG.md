@@ -40,10 +40,21 @@ Against SplitsTree 6.11.0 (the jars of 6.11.0-3-gdb87ade2). Needs Python 3.10 or
   reader does, so `lsa_tree` and `cluster_network` accept them.
 - Networks get the type the workflow would give them (`stampNetworkType`), and
   `min_spanning_network` gets the sequences behind its distances, as in the GUI.
+- `Characters(...)`, `from_dict` and `from_biopython` without `datatype=` gave an `Unknown`
+  type. K2P, Jukes-Cantor, HKY85, LogDet, protein ML and others refused it, and on data with
+  N or ambiguity codes **Hamming and P distances were silently different** from those of the
+  same data read from a file, because N counted as a state. The type, symbols and missing
+  character are now inferred as SplitsTree's readers do.
+- `Characters(..., datatype=...)` set the type but not the missing character: Tajima's D,
+  median joining and the estimate of invariable sites took the N of DNA or RNA for a state.
+  `datatype="Unknown"` left out the symbols, so LogDet and the base frequencies refused it.
+- `Characters.subset()` kept the type only. The missing and gap characters, the symbols, the
+  site weights and labels and the diploid flag were lost, and where these mattered **the
+  distances were silently different**. It now uses SplitsTree's own taxa filter.
 - Apple's `/usr/bin/python3` is refused with an explanation instead of crashing in the JVM.
 - Names: `k2p_distance` (was `k2_p_distance`), `use_ml_distances` (was `use_ml__distances`).
 
 ### Tests
-- About 530 tests: 80 of the 87 algorithms are run (not the four that call an external
+- About 610 tests: 80 of the 87 algorithms are run (not the four that call an external
   program, `Mash`, `ILSContractor` or `LooseAndLacy`); 37 recorded answers;
   the examples and the notebook run; CI on Linux, macOS and Windows.

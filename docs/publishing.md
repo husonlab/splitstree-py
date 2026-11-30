@@ -10,7 +10,7 @@ A proposal, written 2026-11-28. The decisions marked **(decide)** are Daniel's.
 | PyPI name `splitstree` | **free**, on PyPI and TestPyPI (checked 2026-11-28; first checked 2026-08-17) |
 | wheel | builds as one `py3-none-any` wheel, about 17 MB, jars and datasets inside |
 | one wheel for every platform? | measured: on the first CI run (2026-11-28) the Linux-built jars, JavaFX included, passed the suite on Linux and on macOS arm64, and on Windows all but three tests that assumed POSIX paths (527 and 524 passed; Python 3.13). Locally, an x86_64 Mac Python 3.12 with arm64 JavaFX jars passes it too |
-| tests | about 530; the full suite has passed locally on arm64 Python 3.10 and 3.12 (Java 23) and x86_64 Python 3.12 (Java 22); CI runs Linux, macOS and Windows with Python 3.10 and 3.13 (Java 21), and Linux with Python 3.12 (Java 17) |
+| tests | about 610; the full suite has passed locally on arm64 Python 3.10 and 3.12 (Java 23) and x86_64 Python 3.12 (Java 22); CI runs Linux, macOS and Windows with Python 3.10 and 3.13 (Java 21), and Linux with Python 3.12 (Java 17) |
 | docs | README, user guide, algorithm reference, eight examples, a tutorial notebook |
 | SplitsTree inside | 6.11.0-3-gdb87ade2 (three commits past the 6.11.0 tag) |
 

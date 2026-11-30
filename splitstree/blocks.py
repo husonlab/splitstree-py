@@ -228,11 +228,46 @@ def _check_distances(a: np.ndarray) -> None:
 # --------------------------------------------------------------------- characters
 
 
+def _set_datatype(block, sequences: list[str], datatype: str | None) -> None:
+    """Set type, symbols and missing character the way FastAReader and PhylipReader do.
+
+    The type alone is not enough: the readers also decide that N is the missing character
+    of an otherwise plain DNA alignment. Left undetermined, N and the ambiguity codes
+    count as ordinary states, which changes even Hamming distances without any error.
+
+    A given ``datatype`` replaces the inferred one, with the symbols that belong to it. N
+    stays the missing character if that type is DNA or RNA; elsewhere it is an amino acid,
+    an ambiguity code or a state like any other.
+    """
+    import jpype
+    from java.util import List as JList
+    from splitstree6.data.parts import CharactersType
+    from splitstree6.io.readers.characters import PhylipReader
+    given = None if datatype is None else CharactersType.valueOf(str(datatype))
+    # computeStates only collects a set, so one string holding each character once will do
+    alphabet = "".join(sorted(set().union(*sequences))).lower()
+    missing = jpype.JChar("?" if "?" in alphabet else "\0")          # 0: none was seen
+    states = PhylipReader.computeStates(JList.of(alphabet), missing, block.getGapCharacter())
+    # lowercasing can repeat a character ("Aa" -> "aa"), but computeStates returns a set
+    block.setDataTypeAndSymbolsFromStates(states, missing)
+    if given is not None:
+        block.setSymbols(given.getSymbols() or states)     # Unknown has no symbols of its own
+        block.setDataType(given)
+        if given not in (CharactersType.DNA, CharactersType.RNA):
+            block.setMissingCharacter("?")
+
+
 class Characters(_Block):
     """An alignment: one equal-length sequence per taxon.
 
     ``Characters(["ACGT...", ...], labels, datatype="DNA")``, or from a dict, a
     Biopython alignment or a file (:func:`splitstree.read`).
+
+    Without ``datatype`` SplitsTree infers it from the characters, together with the
+    symbols and the missing character, exactly as it does when it reads a FASTA file.
+    Like there, data other than nucleotides and amino acids come out as
+    ``'Unknown'``, and so does an alignment with only one letter in it. A given
+    ``datatype`` replaces the inferred type and brings its own symbols.
     """
 
     def __init__(self, sequences=None, taxa=None, *, datatype: str | None = None,
@@ -263,9 +298,8 @@ class Characters(_Block):
                 src = _convert.char_matrix(seqs, nchar)
                 for i in range(len(seqs)):
                     jm[i] = src[i]
-            if datatype is not None:
-                from splitstree6.data.parts import CharactersType
-                self._block.setDataType(CharactersType.valueOf(str(datatype)))
+            if datatype is not None or (seqs and nchar):
+                _set_datatype(self._block, seqs, datatype)
         self._sequences: list[str] | None = None
 
     @property
@@ -314,11 +348,19 @@ class Characters(_Block):
              for t, s in zip(self.taxa.labels, self.sequences)])
 
     def subset(self, labels) -> "Characters":
-        """The rows of the given taxa only, in the order given."""
-        idx = [self.taxa.index(x) for x in labels]
-        seqs = self.sequences
-        return self._derived(Characters([seqs[i] for i in idx], [self.taxa[i] for i in idx],
-                                        datatype=self.datatype))
+        """The rows of the given taxa only, in the order given.
+
+        Everything else is kept, as when taxa are deselected in SplitsTree: the type, the
+        symbols, the missing and gap characters, and the sites' weights and labels.
+        """
+        from jloda.util.progress import ProgressSilent
+        from splitstree6.algorithms.characters.characters2characters import CharactersTaxaFilter
+        taxa = Taxa([self.taxa[self.taxa.index(x)] for x in labels])
+        block = self._block.newInstance()
+        CharactersTaxaFilter().filter(ProgressSilent(), self.taxa._block, taxa._block,
+                                      self._block, block)
+        block.setDiploid(self._block.isDiploid())                  # the filter drops this
+        return self._derived(Characters(_block=block, _taxa=taxa))
 
 
 # -------------------------------------------------------------------------- splits

@@ -35,6 +35,17 @@ trees = st.Trees(["((a,b),c);", "((a,c),b);"])
 
 `Splits` and `Network` are made by algorithms or read from files.
 
+Without `datatype=`, SplitsTree infers the type, the symbols and the missing character
+from the sequences, exactly as when it reads a FASTA file. Presence/absence data
+in 0 and 1 comes out as `Unknown`, there as here, and several algorithms then refuse it
+(Jaccard, Dice, gene content and gene sharing, the two restriction-site distances,
+`binary_to_splits`): give `datatype="Standard"` for such data.
+
+A given `datatype=` replaces the inferred type and brings its own symbols. In DNA and RNA
+whose only other letter is N, N is the missing character, given or inferred; in a protein it
+is asparagine. `Standard` has the symbols 0 and 1: LogDet, Jaccard and Dice refuse data with
+further states, and `base_freq_distance` counts only those two.
+
 | | what you get |
 |---|---|
 | `block.taxa` | the taxa, a sequence of labels; `taxa[0]` is the first |
@@ -48,7 +59,8 @@ trees = st.Trees(["((a,b),c);", "((a,c),b);"])
 **Indices are zero-based** and taxa are identified by their **labels**. SplitsTree numbers
 everything from one, as Nexus does, but that numbering never reaches Python.
 
-`dist.subset(labels)` and `chars.subset(labels)` keep only some taxa.
+`dist.subset(labels)` and `chars.subset(labels)` keep only some taxa. The sequences keep
+everything else: type, symbols, missing and gap character, site weights and labels.
 
 ## Algorithms and options
 

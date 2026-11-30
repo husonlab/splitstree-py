@@ -228,6 +228,225 @@ def test_characters_from_any_biopython_like_records(primates):
     assert st.Characters.from_biopython(records).sequences == primates.sequences
 
 
+# one input per way the readers have of deciding type, symbols and missing character
+UNTYPED = {
+    "plain DNA": ["ACGTTACGTA", "ACGTAACGTT", "TCGTAACGTA", "TCGAAACGTA"],
+    "N is missing": ["ACGTNACGTA", "ACGTAACGTT", "TCGTAACNTA", "TCGAAACGTA"],
+    "N beside ?": ["ACGTNACGTA", "ACGTAAC?TT", "TCGTAACNTA", "TCGAAACGTA"],
+    "ambiguity codes": ["ACGTRACGTA", "ACGTAACGTT", "TCGTAACYTA", "TCGAAACGTA"],
+    "RNA, mixed case": ["acGUUACGUA", "ACGUAACGUU", "UCGUAACGUA", "UCGAAACGUA"],
+    "gaps": ["ACGT-ACGTA", "ACGTAAC-TT", "TCGTAACGTA", "TCGAAACGTA"],
+    "protein": ["MKLVEFDRQA", "MKLVEFDRQW", "MRLVEYDRQA", "MRLIEYDRQA"],
+    "binary": ["0101101010", "0111101010", "1101001110", "1101011110"],
+    "one letter only": ["AAAA", "AAAA", "AAAA", "AAAA"],
+}
+
+
+SETTINGS = ("getDataType", "getSymbols", "getMissingCharacter", "getGapCharacter", "isDiploid",
+            "isHasAmbiguityCodes", "isUseCharacterWeights", "isUseCharacterLabels",
+            "getStateLabeler", "getCharLabeler")
+
+
+def settings(chars) -> dict:
+    return {get: str(getattr(chars._block, get)()) for get in SETTINGS}
+
+
+def read_fasta(directory, seqs, labels="abcd"):
+    """Read ``seqs`` from a FASTA file, with a reader that has read nothing before: SplitsTree
+    keeps its readers, and one that has met a '?' no longer takes the N of later files as
+    missing (found 2026-11-29)."""
+    from splitstree import io
+    path = directory / "x.fasta"
+    path.write_text("".join(f">{t}\n{s}\n" for t, s in zip(labels, seqs)))
+    for reader in io._managers()[0].getReaders(str(path)):
+        if hasattr(reader, "setMissing"):
+            reader.setMissing("\0")
+    return st.read(path)
+
+
+@pytest.mark.parametrize("how", ["constructor", "dict", "records"])
+@pytest.mark.parametrize("case", UNTYPED)
+def test_untyped_characters_are_what_reading_the_file_gives(tmp_path, case, how):
+    from types import SimpleNamespace
+    seqs, labels = UNTYPED[case], list("abcd")
+    read = read_fasta(tmp_path, seqs)
+    made = {
+        "constructor": lambda: st.Characters(seqs, labels),
+        "dict": lambda: st.Characters.from_dict(dict(zip(labels, seqs))),
+        "records": lambda: st.Characters.from_biopython(
+            [SimpleNamespace(id=t, seq=s) for t, s in zip(labels, seqs)]),
+    }[how]()
+    for get in ("getDataType", "getSymbols", "getMissingCharacter", "getGapCharacter"):
+        assert str(getattr(made._block, get)()) == str(getattr(read._block, get)()), get
+    assert made.sequences == read.sequences
+    assert np.array_equal(st.hamming_distance(made).matrix, st.hamming_distance(read).matrix)
+
+
+def test_an_n_does_not_count_as_a_difference():
+    """The two sequences differ only where one has N, which is no information at all.
+    Before the type was inferred the N was a state of its own and the distance was 1."""
+    c = st.Characters(["ACGTNACGTA", "ACGTAACGTA"], ["a", "b"])
+    assert st.hamming_distance(c).distance("a", "b") == 0
+
+
+def test_a_given_datatype_is_not_second_guessed():
+    seqs, labels = UNTYPED["plain DNA"], list("abcd")
+    for given in ("Protein", "Standard", "Unknown", "DNA"):
+        assert st.Characters(seqs, labels, datatype=given).datatype == given
+        assert st.Characters.from_dict(dict(zip(labels, seqs)), datatype=given).datatype == given
+
+
+@pytest.mark.parametrize("case", UNTYPED)
+def test_giving_the_type_the_file_has_changes_no_result(tmp_path, case):
+    read = read_fasta(tmp_path, UNTYPED[case])
+    made = st.Characters(UNTYPED[case], list("abcd"), datatype=read.datatype)
+    for get in ("getDataType", "getMissingCharacter", "getGapCharacter"):
+        assert settings(made)[get] == settings(read)[get], get
+    if read.datatype in ("DNA", "Unknown"):               # the others list their whole alphabet
+        assert settings(made) == settings(read)
+    for distance in (st.hamming_distance, st.p_distance):
+        assert np.array_equal(distance(made).matrix, distance(read).matrix)
+
+
+@pytest.mark.parametrize("datatype", ["DNA", "RNA"])
+def test_n_is_missing_when_dna_or_rna_is_given(datatype):
+    """Tajima's D leaves out the sites with a missing state: two of the ten have an N. With the
+    type alone set the N was a state, and D was computed from all ten sites."""
+    seqs = UNTYPED["N is missing"]
+    if datatype == "RNA":
+        seqs = [s.replace("T", "U") for s in seqs]
+    c = st.Characters(seqs, list("abcd"), datatype=datatype)
+    assert (c.datatype, settings(c)["getMissingCharacter"]) == (datatype, "n")
+    assert "based on 8 sites" in st.tajima_d(c)
+
+
+@pytest.mark.parametrize("datatype", ["Protein", "Standard", "Unknown"])
+def test_n_is_a_state_where_it_does_not_stand_for_any_base(datatype):
+    """For a protein N is asparagine, so the one site at which the two differ is a difference."""
+    c = st.Characters(["ACGN", "ACGT"], ["a", "b"], datatype=datatype)
+    assert settings(c)["getMissingCharacter"] == "?"
+    assert st.hamming_distance(c).distance("a", "b") == 1
+
+
+def test_data_of_unknown_type_have_the_states_found_as_symbols():
+    """Without symbols LogDet and the base frequencies refuse the data."""
+    c = st.Characters(UNTYPED["binary"], list("abcd"), datatype="Unknown")
+    assert settings(c)["getSymbols"] == "01"
+    st.log_det(c), st.base_freq_distance(c)
+
+
+@pytest.mark.parametrize("datatype,symbols", [
+    ("DNA", "acgt"), ("DNAwithAmbiguityCodes", "acgtryswkmbdhvn"), ("RNA", "acgu"),
+    ("Protein", "arndcqeghilkmfpstwyvbzx*"), ("Standard", "01")])
+def test_a_given_type_brings_its_own_symbols(datatype, symbols):
+    """Also those that do not occur: an alignment without a G still has four bases."""
+    c = st.Characters(["ACCTTACA", "ACATAACA"], ["a", "b"], datatype=datatype)
+    assert settings(c)["getSymbols"] == symbols
+
+
+def test_a_question_mark_is_missing_whatever_the_type():
+    for datatype in (None, "DNA", "Protein", "Unknown"):
+        c = st.Characters(["ACG?ACGT", "ACGTACGA"], ["a", "b"], datatype=datatype)
+        assert settings(c)["getMissingCharacter"] == "?"
+        assert st.hamming_distance(c).distance("a", "b") == 1
+
+
+def test_an_empty_alignment_can_be_typed():
+    assert st.Characters([], [], datatype="DNA").datatype == "DNA"
+
+
+# four taxa, four sites; everything a characters block can declare that a subset might drop
+DECLARED = {
+    "gap and missing": "format datatype=dna gap=. missing=x;\nmatrix\na acg.\nb acxa\nc tcga\nd tagc;",
+    "site weights": "format datatype=dna;\ncharweights 1 5 1 3;\nmatrix\na acgt\nb acga\nc tcga\nd tagc;",
+    "site labels": "format datatype=dna;\ncharlabels one two three four;\n"
+                   "matrix\na acgt\nb acga\nc tcga\nd tagc;",
+    "symbols": 'format datatype=standard symbols="0123";\nmatrix\na 0123\nb 0113\nc 1120\nd 2100;',
+    "diploid": "format datatype=standard diploid=yes;\nmatrix\na 0110\nb 0011\nc 1100\nd 1010;",
+    "states as words": "format datatype=standard tokens=yes;\nmatrix\na red blue red big\n"
+                       "b red blue tan big\nc tan red red big\nd tan red tan big;",
+    "N missing": "format datatype=dna missing=n;\nmatrix\na acgn\nb acga\nc tcga\nd tagc;",
+}
+
+
+def read_nexus(directory, characters):
+    path = directory / "x.nex"
+    path.write_text("#nexus\nbegin taxa;\ndimensions ntax=4;\ntaxlabels a b c d;\nend;\n"
+                    f"begin characters;\ndimensions nchar=4;\n{characters}\nend;\n")
+    return st.read(path)
+
+
+@pytest.mark.parametrize("labels", ["abcd", "dba"])
+@pytest.mark.parametrize("case", DECLARED)
+def test_a_subset_keeps_everything_but_the_other_rows(tmp_path, case, labels):
+    c = read_nexus(tmp_path, DECLARED[case])
+    before = settings(c), c.sequences
+    sub = c.subset(labels)
+    assert sub.taxa.labels == tuple(labels)
+    assert sub.sequences == [c.sequences[c.taxa.index(x)] for x in labels]
+    assert settings(sub) == settings(c)
+    assert str(sub._block.getCharacterWeight(2)) == str(c._block.getCharacterWeight(2))
+    assert (settings(c), c.sequences) == before           # and the original is untouched
+
+
+@pytest.mark.parametrize("case", DECLARED)
+def test_distances_of_a_subset_are_a_subset_of_the_distances(tmp_path, case):
+    """Hamming and P compare two rows at a time, so the other rows cannot matter."""
+    c = read_nexus(tmp_path, DECLARED[case])
+    for distance in (st.hamming_distance, st.p_distance):
+        assert np.array_equal(distance(c.subset("dba")).matrix,
+                              distance(c).subset("dba").matrix)
+
+
+def test_site_weights_count_in_a_subset(tmp_path):
+    """a and d differ at sites 1, 2 and 4, whose weights are 1, 5 and 3."""
+    c = read_nexus(tmp_path, DECLARED["site weights"])
+    assert st.hamming_distance(c.subset("ad")).distance("a", "d") == 9
+
+
+def test_a_subset_of_diploid_data_is_still_diploid(tmp_path):
+    sub = read_nexus(tmp_path, DECLARED["diploid"]).subset("abcd")
+    assert sub._block.isDiploid()
+
+
+def test_n_stays_missing_in_a_subset():
+    c = st.Characters(UNTYPED["N is missing"], list("abcd"))
+    assert "based on 8 sites" in st.tajima_d(c.subset("abcd"))
+    assert settings(c.subset("bd"))["getMissingCharacter"] == "n"      # no N in these two
+
+
+def test_a_subset_of_every_dataset_gives_the_same_distances():
+    for name in st.datasets.names():
+        c = st.datasets.load(name)
+        if isinstance(c, st.Characters):
+            labels = list(c.taxa.labels)[::-2]
+            assert settings(c.subset(labels)) == settings(c), name
+            assert np.array_equal(st.p_distance(c.subset(labels)).matrix,
+                                  st.p_distance(c).subset(labels).matrix), name
+
+
+def test_a_subset_refuses_unknown_and_repeated_taxa(primates):
+    for labels in (["Pan", "nobody"], ["Pan", "Pan"]):
+        with pytest.raises(ValueError):
+            primates.subset(labels)
+
+
+def test_a_subset_starts_a_new_history(primates):
+    (step,) = primates.subset(["Pan", "Gorilla"]).history()
+    assert "derived from" in str(step.path)
+
+
+@pytest.mark.parametrize("name", ["algae", "buttercups", "dolphins", "popart", "primates"])
+def test_characters_round_trip_through_real_biopython(name):
+    pytest.importorskip("Bio")
+    c = st.datasets.load(name)
+    alignment = c.to_biopython()
+    assert (len(alignment), alignment.get_alignment_length()) == (len(c), c.nchar)
+    assert [r.id for r in alignment] == list(c.taxa.labels)
+    back = st.Characters.from_biopython(alignment)
+    assert (back.sequences, back.taxa.labels, back.datatype) == (c.sequences, c.taxa.labels, c.datatype)
+
+
 def test_splits_as_a_matrix_and_a_table(primates):
     splits = st.neighbor_net(st.hamming_distance(primates))
     m = splits.to_matrix()
