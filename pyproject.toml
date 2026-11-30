@@ -62,4 +62,4 @@ testpaths = ["tests"]
 # algorithms.py and tests/golden/answers.json, in the commit that prepares a release.
 [tool.splitstree]
 splitstree6 = "v6.11.1"
-jloda3 = "main"
+jloda3 = "217e1f03396d272c47989bf42bdfc296c89ec5e4"
