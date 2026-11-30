@@ -12,7 +12,7 @@ A proposal, written 2026-11-28. The decisions marked **(decide)** are Daniel's.
 | one wheel for every platform? | measured: on the first CI run (2026-11-28) the Linux-built jars, JavaFX included, passed the suite on Linux and on macOS arm64, and on Windows all but three tests that assumed POSIX paths (527 and 524 passed; Python 3.13). Locally, an x86_64 Mac Python 3.12 with arm64 JavaFX jars passes it too |
 | tests | about 610; the full suite has passed locally on arm64 Python 3.10 and 3.12 (Java 23) and x86_64 Python 3.12 (Java 22); CI runs Linux, macOS and Windows with Python 3.10 and 3.13 (Java 21), and Linux with Python 3.12 (Java 17) |
 | docs | README, user guide, algorithm reference, eight examples, a tutorial notebook |
-| SplitsTree inside | 6.11.0-3-gdb87ade2 (three commits past the 6.11.0 tag) |
+| SplitsTree inside | 6.11.1 (the tag, `3f175958`), with jloda3 `edf25615` |
 
 ## The recommendation, in short
 
@@ -24,7 +24,7 @@ A proposal, written 2026-11-28. The decisions marked **(decide)** are Daniel's.
    `conda install -c conda-forge splitstree` gives a working installation in one command.
    Bioconda is the alternative home; it is where bioinformaticians look, but it builds on
    conda-forge anyway, and conda-forge has JPype already.
-3. **Version numbers that name the SplitsTree inside**: `6.11.0.0`, then `6.11.0.1` for a
+3. **Version numbers that name the SplitsTree inside**: `6.11.1.0`, then `6.11.1.1` for a
    Python-side fix, then `6.12.0.0` with the next SplitsTree. **(decide)** — see below.
 4. **A DOI per release** through Zenodo's GitHub integration, and `CITATION.cff` so GitHub
    offers "Cite this repository".
@@ -83,7 +83,7 @@ route.
 
 Two schemes are reasonable:
 
-- **Mirror SplitsTree**: `6.11.0.N`, where `6.11.0` is the SplitsTree release inside and
+- **Mirror SplitsTree**: `6.11.1.N`, where `6.11.1` is the SplitsTree release inside and
   `N` counts Python-side releases on top of it. Anyone reproducing an analysis sees at once
   which SplitsTree computed it, which is the question that matters for results: 6.11.0
   changed the answers of NeighborNet, BioNJ and GTR. The cost is that a change to the
@@ -94,7 +94,7 @@ Two schemes are reasonable:
 
 The recommendation is to **mirror SplitsTree**. This package has no answers of its own,
 only SplitsTree's. Under either scheme, a release contains a **tagged** SplitsTree, never a
-build between tags like the current `6.11.0-3-gdb87ade2`. The release workflow refuses any
+build between tags like `6.11.0-3-gdb87ade2`. The release workflow refuses any
 other.
 
 ## Before the first release
@@ -107,9 +107,9 @@ Things to do, roughly in order:
   Only commons-collections ships its licence inside its jar. `THIRD_PARTY_NOTICES.md` lists
   them and is included in the wheel as a licence file. **Review it**: the OpenJFX and ojAlgo
   licences are as those projects publish them, not as read from the jars.
-- [ ] **Release SplitsTree from a tag** and build the jars from it (and from a jloda3
-  commit that is pushed; today two jloda3 commits are local only, though neither touches the
-  bundled jars).
+- [x] **Build the jars from a tagged SplitsTree**, and from a jloda3 commit that is pushed:
+  `v6.11.1` (2026-11-30) and `edf25615`. `pyproject.toml` pins the tag for `release.yml`, and
+  jloda3 still as `main`.
 - [ ] **Make the repository public**, and let `tests.yml` run once on all three platforms.
   This also answers open question Q3 of SplitsTree (one wheel or five) for Linux and Windows.
 - [ ] **Strip the native libraries from the bundled `javafx-graphics` jar** (plan §8). The

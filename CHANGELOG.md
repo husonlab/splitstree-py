@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-Against SplitsTree 6.11.0 (the jars of 6.11.0-3-gdb87ade2). Needs Python 3.10 or later.
+Against SplitsTree 6.11.1. Needs Python 3.10 or later.
+
+### Carried over from SplitsTree 6.11.1
+No algorithm or option was added, removed or renamed. From its release notes, what matters
+here:
+- Reading a FASTA or Phylip file no longer depends on the files read before it: after one
+  with `?`, the N of later DNA and RNA files was no longer missing.
+- Phylip files with `?` (not interleaved), and Phylip and MSF files in mixed case, got wrong
+  symbols, and **LogDet gave 1 for every pair of taxa**.
+- The taxa filter keeps the diploid flag.
+- `ShaveFilter` with `target="None"` no longer fails on a tree.
 
 ### Carried over from SplitsTree 6.11.0
 - Regenerated against 6.11.0: new `ShaveFilter`; F84 gains `ts_tv_ratio`; GTR gains

@@ -359,7 +359,6 @@ class Characters(_Block):
         block = self._block.newInstance()
         CharactersTaxaFilter().filter(ProgressSilent(), self.taxa._block, taxa._block,
                                       self._block, block)
-        block.setDiploid(self._block.isDiploid())                  # the filter drops this
         return self._derived(Characters(_block=block, _taxa=taxa))
 
 

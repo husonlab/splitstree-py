@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splitstree"
-version = "0.0.1.dev0"
+version = "6.11.1.0rc1"
 description = "Phylogenetic trees and networks: the SplitsTree algorithms, from Python"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,7 +41,7 @@ dev = ["pytest>=7", "build", "twine", "matplotlib>=3.5", "pandas>=1.4", "network
 
 [project.urls]
 Homepage = "https://github.com/husonlab/splitstree-py"
-Documentation = "https://github.com/husonlab/splitstree-py/blob/main/docs/guide.md"
+Documentation = "https://husonlab.github.io/splitstree-py/guide.html"
 Changelog = "https://github.com/husonlab/splitstree-py/blob/main/CHANGELOG.md"
 SplitsTree = "https://husonlab.github.io/splitstree6"
 
@@ -61,5 +61,5 @@ testpaths = ["tests"]
 # algorithm surface differs from the committed one. Update both, together with
 # algorithms.py and tests/golden/answers.json, in the commit that prepares a release.
 [tool.splitstree]
-splitstree6 = "v6.11.0"
+splitstree6 = "v6.11.1"
 jloda3 = "main"

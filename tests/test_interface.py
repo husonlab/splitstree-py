@@ -252,16 +252,18 @@ def settings(chars) -> dict:
 
 
 def read_fasta(directory, seqs, labels="abcd"):
-    """Read ``seqs`` from a FASTA file, with a reader that has read nothing before: SplitsTree
-    keeps its readers, and one that has met a '?' no longer takes the N of later files as
-    missing (found 2026-11-29)."""
-    from splitstree import io
+    """Read ``seqs`` from a FASTA file."""
     path = directory / "x.fasta"
     path.write_text("".join(f">{t}\n{s}\n" for t, s in zip(labels, seqs)))
-    for reader in io._managers()[0].getReaders(str(path)):
-        if hasattr(reader, "setMissing"):
-            reader.setMissing("\0")
     return st.read(path)
+
+
+def test_reading_a_file_does_not_depend_on_the_one_read_before(tmp_path):
+    """SplitsTree keeps its readers. Up to 6.11.0, one that had met a '?' no longer took the N
+    of later files as missing."""
+    with_n = ["acgtn", "acgta", "accta", "ccgta"]
+    for seqs, missing in [(with_n, "n"), (["acgt?", *with_n[1:]], "?"), (with_n, "n")]:
+        assert str(read_fasta(tmp_path, seqs)._block.getMissingCharacter()) == missing
 
 
 @pytest.mark.parametrize("how", ["constructor", "dict", "records"])
