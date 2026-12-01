@@ -119,7 +119,13 @@ Things to do, roughly in order:
 - [ ] **Test on somebody else's machine.** CI runners have a clean, known Java. Users do
   not. A colleague with a Windows laptop: `pip install` from TestPyPI, three lines from the
   quick start, paste the output. Their goodwill is worth more than a runner minute, so ask
-  once there is something to install.
+  once there is something to install. Not with the command that TestPyPI shows, which looks
+  for the dependencies there too and finds only an old JPype1. Take them from PyPI, and only
+  splitstree from TestPyPI:
+  ```
+  pip install JPype1 numpy matplotlib
+  pip install -i https://test.pypi.org/simple/ --no-deps splitstree
+  ```
 - [ ] **Decide the version scheme**, and set `version` in `pyproject.toml` and
   `__version__` (today `0.0.1.dev0`).
 - [ ] Classifiers: `Development Status :: 4 - Beta`, the supported Python versions, and
