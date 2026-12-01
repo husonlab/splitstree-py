@@ -108,6 +108,46 @@ python tools/build_notebook.py
 This writes the notebook and runs it, so that it is committed with its output and GitHub
 shows the figures. A test fails if the notebook and its source disagree.
 
+## Making a release
+
+A version is `X.Y.Z.N`: `X.Y.Z` is the SplitsTree inside, which is what decides the answers,
+and `N` counts the Python releases based on it. A release always contains a tagged
+SplitsTree.
+
+1. Describe the release under `## Unreleased` in `CHANGELOG.md`, commit, push, and wait until
+   the tests are green on all platforms.
+2. `scripts/release.sh --rc` makes a release candidate. It builds the latest SplitsTree release
+   and the `main` of jloda3 from GitHub, notes both in `pyproject.toml`, regenerates the
+   algorithms, runs the tests, asks, and then commits, tags and pushes. The tag starts
+   `release.yml`, which builds and tests everything again, tries the wheel on Linux, macOS and
+   Windows, and uploads it to TestPyPI. `--dry-run` stops before the commit.
+3. Try the candidate on somebody else's machine.
+4. `scripts/release.sh` makes the release: the same, and then PyPI, once the job `pypi` has
+   been approved on GitHub. A version on PyPI cannot be replaced. A mistake is corrected by the
+   next `N`.
+
+To install a candidate, take the dependencies from PyPI and only splitstree from TestPyPI (the
+command that TestPyPI shows looks for both there and finds only an old JPype1). Give the
+version, since pip otherwise keeps a candidate that is already installed. For up to ten
+minutes after the upload it may not be found.
+
+```
+pip install JPype1 numpy matplotlib
+pip install -i https://test.pypi.org/simple/ --no-deps splitstree==X.Y.Z.NrcM
+python -c "import splitstree as st; print(st.neighbor_net(st.hamming_distance(st.datasets.load('primates'))))"
+```
+
+Nothing is uploaded with a token. The set-up that makes this work was done once:
+
+- pypi.org and test.pypi.org each have a *trusted publisher* for the project: owner `husonlab`,
+  repository `splitstree-py`, workflow `release.yml`, environment `pypi` and `testpypi`.
+- The repository has the environments `testpypi` and `pypi`, the latter with a required
+  reviewer. That is the approval in step 4.
+
+The wheel is one `py3-none-any` for every platform, because no native library of JavaFX is
+ever loaded. The jars in it come under several licences: when they change, so must
+`THIRD_PARTY_NOTICES.md`.
+
 ## Things that are SplitsTree's to fix
 
 Found while building this package; worked around here, reported to SplitsTree:

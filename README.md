@@ -136,10 +136,8 @@ pytest                                                      # ~640 tests, about 
 ```
 
 [docs/development.md](https://github.com/husonlab/splitstree-py/blob/main/docs/development.md)
-covers how the package is built, what each test file guards, and how to accept a changed
-answer (`pytest --update-golden`).
-[docs/publishing.md](https://github.com/husonlab/splitstree-py/blob/main/docs/publishing.md)
-covers how the package is released.
+covers how the package is built and released, what each test file guards, and how to accept a
+changed answer (`pytest --update-golden`).
 
 ## Licence
 

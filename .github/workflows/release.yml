@@ -1,7 +1,7 @@
 name: Release
 
 # Publishes to TestPyPI, and then (for a tag without "rc") to PyPI, with trusted
-# publishing: no token is stored. See docs/publishing.md for the one-time set-up on
+# publishing: no token is stored. See docs/development.md for the one-time set-up on
 # pypi.org and test.pypi.org, and for the environments "testpypi" and "pypi".
 
 on:
