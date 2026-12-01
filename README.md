@@ -40,8 +40,13 @@ You also need **Java 17 or later**, of the same architecture as your Python (on 
 silicon Mac: an arm64 JDK for an arm64 Python). The easiest way to get one:
 
 ```
-conda install -c conda-forge openjdk        # or: brew install openjdk, apt install openjdk-17-jre
+conda install -c conda-forge openjdk        # or: apt install openjdk-17-jre
+brew install --cask temurin@21              # on macOS
+winget install Microsoft.OpenJDK.21         # on Windows
 ```
+
+On Windows, open a new PowerShell window afterwards: one that was already open does not find
+the new Java.
 
 The package finds it through `JAVA_HOME`, the `java` on your `PATH`, or (on macOS) every JDK
 that `/usr/libexec/java_home` knows about. If it finds none, the error lists everything it
