@@ -253,6 +253,13 @@ in the JVM's JIT. Use Python from python.org, Homebrew or conda.
 **"The JVM is already running" from `configure()`.** It must be called before anything
 else in the process. Restart the Python session or notebook kernel.
 
+**In R, through reticulate.** Positions count from zero there too: `s[[0]]` is the first
+split. Where a list is expected, one name or one Newick string may be given as it is, any
+other single value as a list (`s$plot(highlight = list(0L))`). Ctrl-C brings the prompt back
+once the call that is running has returned. `parallel::mclapply` cannot be used: it forks R,
+and a JVM does not survive that (it hangs, or returns `NULL`). Use a cluster
+(`parallel::makeCluster`, `parLapply`) in which each worker imports splitstree.
+
 **Out of memory.** Some methods grow fast with the data. Median joining on divergent
 sequences is one: twelve primate mtDNA sequences exhaust the default heap. Give the JVM
 more memory with `st.configure(heap="16G")`, or use a method that scales better.

@@ -59,7 +59,7 @@ result differs from what is committed.
 
 ## The tests
 
-`pytest` runs about 610 tests in about 20 s. `pytest -m "not slow"` skips the example
+`pytest` runs about 640 tests in about 20 s. `pytest -m "not slow"` skips the example
 scripts and the notebook.
 
 | file | guards |

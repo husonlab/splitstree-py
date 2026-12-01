@@ -61,10 +61,23 @@ here:
 - `Characters.subset()` kept the type only. The missing and gap characters, the symbols, the
   site weights and labels and the diploid flag were lost, and where these mattered **the
   distances were silently different**. It now uses SplitsTree's own taxa filter.
+- The search for Java took the place of the `java` on the `PATH` for the place of the JVM. With
+  macOS's `/usr/bin/java` it searched all of `/usr` and could choose a JVM of the wrong
+  architecture (`JVM DLL not found`); a `java` outside the `bin` of its JDK, as in Oracle's
+  `javapath` on Windows or the shims of jenv, was rejected. `java` is now asked where it
+  lives. Output of `java` that cannot be decoded no longer stops the search, and on Windows
+  for ARM an x64 Python is no longer taken for an ARM one.
+- One string where a list is expected was read letter by letter: with taxa a, b and ab,
+  **`subset("ab")` gave a and b**. It is now a list of one, in `subset()`, `Taxa`, `Trees`,
+  `Characters`, `Distances` and `configure(extra_classpath=...)`; for letters write
+  `list("ab")`. A taxon that does not exist is named in the error.
+- `Trees` took only the first of several trees in one string. It now refuses such a string.
+- In R (through reticulate), Ctrl-C ended the whole session. A program that handles Ctrl-C
+  itself, as R does, now keeps doing so.
 - Apple's `/usr/bin/python3` is refused with an explanation instead of crashing in the JVM.
 - Names: `k2p_distance` (was `k2_p_distance`), `use_ml_distances` (was `use_ml__distances`).
 
 ### Tests
-- About 610 tests: 80 of the 87 algorithms are run (not the four that call an external
+- About 640 tests: 80 of the 87 algorithms are run (not the four that call an external
   program, `Mash`, `ILSContractor` or `LooseAndLacy`); 37 recorded answers;
   the examples and the notebook run; CI on Linux, macOS and Windows.

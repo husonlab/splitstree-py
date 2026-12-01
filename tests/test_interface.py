@@ -383,7 +383,7 @@ def read_nexus(directory, characters):
 def test_a_subset_keeps_everything_but_the_other_rows(tmp_path, case, labels):
     c = read_nexus(tmp_path, DECLARED[case])
     before = settings(c), c.sequences
-    sub = c.subset(labels)
+    sub = c.subset(list(labels))
     assert sub.taxa.labels == tuple(labels)
     assert sub.sequences == [c.sequences[c.taxa.index(x)] for x in labels]
     assert settings(sub) == settings(c)
@@ -396,25 +396,25 @@ def test_distances_of_a_subset_are_a_subset_of_the_distances(tmp_path, case):
     """Hamming and P compare two rows at a time, so the other rows cannot matter."""
     c = read_nexus(tmp_path, DECLARED[case])
     for distance in (st.hamming_distance, st.p_distance):
-        assert np.array_equal(distance(c.subset("dba")).matrix,
-                              distance(c).subset("dba").matrix)
+        assert np.array_equal(distance(c.subset(list("dba"))).matrix,
+                              distance(c).subset(list("dba")).matrix)
 
 
 def test_site_weights_count_in_a_subset(tmp_path):
     """a and d differ at sites 1, 2 and 4, whose weights are 1, 5 and 3."""
     c = read_nexus(tmp_path, DECLARED["site weights"])
-    assert st.hamming_distance(c.subset("ad")).distance("a", "d") == 9
+    assert st.hamming_distance(c.subset(list("ad"))).distance("a", "d") == 9
 
 
 def test_a_subset_of_diploid_data_is_still_diploid(tmp_path):
-    sub = read_nexus(tmp_path, DECLARED["diploid"]).subset("abcd")
+    sub = read_nexus(tmp_path, DECLARED["diploid"]).subset(list("abcd"))
     assert sub._block.isDiploid()
 
 
 def test_n_stays_missing_in_a_subset():
     c = st.Characters(UNTYPED["N is missing"], list("abcd"))
-    assert "based on 8 sites" in st.tajima_d(c.subset("abcd"))
-    assert settings(c.subset("bd"))["getMissingCharacter"] == "n"      # no N in these two
+    assert "based on 8 sites" in st.tajima_d(c.subset(list("abcd")))
+    assert settings(c.subset(list("bd")))["getMissingCharacter"] == "n"      # no N in these two
 
 
 def test_a_subset_of_every_dataset_gives_the_same_distances():

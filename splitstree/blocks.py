@@ -17,6 +17,7 @@ API with Python syntax:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Iterable, Iterator, Sequence
 
@@ -68,6 +69,14 @@ def _need(module: str, extra: str):
                           f'splitstree:\n    pip install "splitstree[{extra}]"') from None
 
 
+def _several(x):
+    """``x``, or a list with ``x`` alone if it is a string: never the letters of a string.
+
+    R has only strings to offer here, since a vector of length one becomes one.
+    """
+    return [x] if isinstance(x, str) else x
+
+
 # --------------------------------------------------------------------------- taxa
 
 
@@ -78,7 +87,7 @@ class Taxa(Sequence):
         if _block is not None:
             self._block = _block
         else:
-            labels = [str(x) for x in (labels or [])]
+            labels = [str(x) for x in _several(labels or [])]
             seen = set()
             duplicates = [x for x in labels if x in seen or seen.add(x)]
             if duplicates:
@@ -107,7 +116,10 @@ class Taxa(Sequence):
 
     def index(self, label: str, *args) -> int:
         """Zero-based position of a label."""
-        return self.labels.index(label, *args)
+        try:
+            return self.labels.index(label, *args)
+        except ValueError:
+            raise ValueError(f"no taxon is called {label!r}") from None
 
     def __repr__(self) -> str:
         shown = ", ".join(repr(x) for x in self.labels[:4])
@@ -175,7 +187,7 @@ class Distances(_Block):
 
     def subset(self, labels) -> "Distances":
         """The distances between the given taxa only, in the order given."""
-        idx = [self.taxa.index(x) for x in labels]
+        idx = [self.taxa.index(x) for x in _several(labels)]
         return self._derived(Distances(self.matrix[np.ix_(idx, idx)], [self.taxa[i] for i in idx]))
 
     def to_pandas(self):
@@ -276,7 +288,7 @@ class Characters(_Block):
         if _block is not None:
             self._block, self.taxa = _block, _taxa
         else:
-            seqs = [str(s) for s in sequences]
+            seqs = [str(s) for s in _several(sequences)]
             lengths = {len(s) for s in seqs}
             if len(lengths) > 1:
                 by_len = {}
@@ -355,7 +367,7 @@ class Characters(_Block):
         """
         from jloda.util.progress import ProgressSilent
         from splitstree6.algorithms.characters.characters2characters import CharactersTaxaFilter
-        taxa = Taxa([self.taxa[self.taxa.index(x)] for x in labels])
+        taxa = Taxa([self.taxa[self.taxa.index(x)] for x in _several(labels)])
         block = self._block.newInstance()
         CharactersTaxaFilter().filter(ProgressSilent(), self.taxa._block, taxa._block,
                                       self._block, block)
@@ -497,7 +509,7 @@ class Trees(_Block, Sequence):
         if _block is not None:
             self._block, self.taxa = _block, _taxa
         else:
-            strings = [str(s).strip() for s in (newick or [])]
+            strings = [str(s).strip() for s in _several(newick or [])]
             self._block = d.TreesBlock()
             trees = []
             for i, s in enumerate(strings):
@@ -508,6 +520,12 @@ class Trees(_Block, Sequence):
                     t.parseBracketNotation(s, True)
                 except Exception as ex:                       # noqa: BLE001 - Java exception
                     raise ValueError(f"could not parse tree {i}: {ex}") from None
+                # the parser stops at the first semicolon that is not quoted or in a comment
+                after = re.sub(r"'[^']*'|\[[^]]*\]", "", s).partition(";")[2]
+                if after.strip("; \t\r\n"):
+                    raise ValueError(f"the string for tree {i} holds more than one tree: give "
+                                     f"a list with one string per tree, or read the file with "
+                                     f"splitstree.read()")
                 trees.append(t)
             labels: list[str] = []
             for t in trees:

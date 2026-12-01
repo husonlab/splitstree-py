@@ -69,6 +69,13 @@ def _canonical_arch(name: str) -> str:
 
 
 def interpreter_arch() -> str:
+    if sys.platform == "win32":
+        # What this Python was built for. On Windows for ARM, platform.machine() names the
+        # computer instead (since Python 3.12), also in the x64 Python that JPype needs there.
+        import sysconfig
+        built_for = {"win-amd64": "x86_64", "win-arm64": "arm64", "win32": "x86"}
+        if sysconfig.get_platform() in built_for:
+            return built_for[sysconfig.get_platform()]
     return _canonical_arch(platform.machine())
 
 
@@ -86,8 +93,13 @@ class Jvm:
         return f"{self.home} (Java {self.version}, {self.arch})"
 
 
-def _library_for(home: Path) -> Path | None:
-    """Locate libjvm inside a Java home, for JPype's ``jvmpath``."""
+def _library_for(home: Path, search: bool = True) -> Path | None:
+    """Locate libjvm inside a Java home, for JPype's ``jvmpath``.
+
+    :param search: look everywhere inside if it is in none of the usual places. Only for a
+        directory known to be a Java home: in ``/usr`` this finds any JVM that is installed
+        below, of whichever architecture.
+    """
     candidates = [
         home / "lib" / "server" / "libjvm.dylib",      # macOS, modern layout
         home / "lib" / "server" / "libjvm.so",         # Linux
@@ -99,6 +111,8 @@ def _library_for(home: Path) -> Path | None:
     for c in candidates:
         if c.is_file():
             return c
+    if not search:
+        return None
     # last resort: a search, for layouts we have not met
     for pattern in ("libjvm.dylib", "libjvm.so", "jvm.dll"):
         found = next(iter(sorted(home.rglob(pattern))), None)
@@ -114,14 +128,27 @@ def _probe(home: Path) -> tuple[Jvm | None, str]:
     launcher = home / "bin" / ("java.exe" if os.name == "nt" else "java")
     if not launcher.is_file():
         return None, f"no {launcher.relative_to(home)} inside"
+    return _probe_launcher(launcher, home)
 
+
+def _probe_launcher(launcher: Path, home: Path | None = None) -> tuple[Jvm | None, str]:
+    """Run ``java`` and ask it what it is. Returns (jvm, reason-it-was-rejected).
+
+    It is also asked where it lives. That cannot be told from where the launcher is: macOS's
+    ``/usr/bin/java``, Oracle's ``javapath`` on Windows and the shims of jenv and asdf all
+    start a JVM that lies somewhere else.
+
+    :param home: where to look for the library if that answer is of no use, for instance
+        because it cannot be decoded
+    """
     # -XshowSettings:properties is the only reliable way to learn the version and
     # architecture without loading the library into this process, which is the very
-    # thing we are trying to avoid doing blindly.
+    # thing we are trying to avoid doing blindly. Its output holds paths and the user's name,
+    # in an encoding that need not be Python's.
     try:
         out = subprocess.run(
             [str(launcher), "-XshowSettings:properties", "-version"],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, errors="surrogateescape", timeout=30,
         )
     except (OSError, subprocess.SubprocessError) as ex:
         return None, f"could not run it ({type(ex).__name__})"
@@ -147,10 +174,21 @@ def _probe(home: Path) -> tuple[Jvm | None, str]:
         return None, (f"{arch}, but this Python is {interpreter_arch()} "
                       f"(the JVM is loaded into this process, so they must match)")
 
-    library = _library_for(home)
+    told = props.get("java.home", "")
+    if os.path.isdir(told):
+        home = Path(told)
+        library = _library_for(home)
+    elif home is not None:
+        library = _library_for(home)
+    else:
+        home = launcher.resolve().parent.parent          # <home>/bin/java -> <home>
+        library = _library_for(home, search=False)
     if library is None:
-        return None, f"Java {major}, {arch}, but no libjvm found inside"
+        return None, f"Java {major}, {arch}, but no libjvm found in {told or home}"
     return Jvm(home=home, version=major, arch=arch, library=library), ""
+
+
+_ON_PATH = "java on PATH"
 
 
 def _candidates() -> list[tuple[str, Path | None]]:
@@ -165,8 +203,7 @@ def _candidates() -> list[tuple[str, Path | None]]:
         found.append((f"${var}", Path(value) if value else None))
 
     launcher = shutil.which("java")
-    # <home>/bin/java -> <home>
-    found.append(("java on PATH", Path(launcher).resolve().parent.parent if launcher else None))
+    found.append((_ON_PATH, Path(launcher) if launcher else None))     # not a home: a program
 
     if sys.platform == "darwin":
         found += _macos_installed_jvms()
@@ -211,15 +248,15 @@ def _macos_installed_jvms() -> list[tuple[str, Path | None]]:
 def find_jvm() -> Jvm:
     """Return the first usable JVM, or raise with a report of everything tried."""
     lines = []
-    for source, home in _candidates():
-        if home is None:
+    for source, where in _candidates():
+        if where is None:
             why = "none installed fits" if "java_home" in source else "not set"
             lines.append(f"  {source:<38} {why}")
             continue
-        jvm, why = _probe(home)
+        jvm, why = _probe_launcher(where) if source == _ON_PATH else _probe(where)
         if jvm is not None:
             return jvm
-        lines.append(f"  {source:<38} {home}")
+        lines.append(f"  {source:<38} {where}")
         lines.append(f"  {'':<38}   rejected: {why}")
 
     report = "Looked in this order:\n" + "\n".join(lines) + "\n\n" + _how_to_fix()
@@ -324,6 +361,8 @@ def configure(*, heap: str | None = None, threads: int | None = None,
         if value is not None:
             _config[key] = value
     if extra_classpath:
+        if isinstance(extra_classpath, (str, os.PathLike)):     # one entry, not its letters
+            extra_classpath = [extra_classpath]
         _config["extra_classpath"] = list(extra_classpath)
 
 
@@ -358,7 +397,12 @@ def start() -> None:
     # is ';' on Windows and ':' elsewhere. Joining it ourselves is a classic bug.
     classpath = [str(j) for j in jars] + [str(p) for p in _config["extra_classpath"]]
 
-    jpype.startJVM(str(jvm.library), *args, classpath=classpath, convertStrings=False)
+    how = {}
+    if _ctrl_c_belongs_to_another():
+        args.append("-Xrs")             # the JVM leaves SIGINT, SIGTERM and SIGHUP alone,
+        how["interrupt"] = True         # and JPype does not put a handler of its own there
+
+    jpype.startJVM(str(jvm.library), *args, classpath=classpath, convertStrings=False, **how)
     _started = True
     _chosen = jvm
 
@@ -368,6 +412,22 @@ def start() -> None:
 
     if _config["quiet"]:
         silence_java_stderr()
+
+
+def _ctrl_c_belongs_to_another() -> bool:
+    """Whether something other than Python itself or an interactive Python handles Ctrl-C.
+
+    R does, through reticulate, and expects to get its prompt back. Measured on 2026-12-01
+    (R 4.5.1, macOS): the JVM replaces that handler by its own, which shuts down, and Ctrl-C
+    during a loop in R ended the whole session. In an ordinary Python script that is what
+    Ctrl-C should do, and in an interactive Python JPype turns it into KeyboardInterrupt;
+    both stay as they are.
+    """
+    import signal
+    if getattr(sys, "ps1", sys.flags.interactive):
+        return False
+    handler = signal.getsignal(signal.SIGINT)
+    return callable(handler) and handler is not signal.default_int_handler
 
 
 def _refuse_apple_python() -> None:

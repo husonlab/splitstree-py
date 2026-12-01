@@ -232,3 +232,58 @@ def test_network_from_phylofusion():
     network = out.getTree(1)
     hybridization = sum(int(v.getInDegree()) - 1 for v in network.nodes() if v.getInDegree() > 1)
     assert hybridization == 2
+
+
+# ------------------------------------------------- one string where a list is expected
+
+@pytest.mark.parametrize("make", [
+    lambda x: st.Taxa(x).labels,
+    lambda x: st.Distances([[0.0]], x).taxa.labels,
+    lambda x: st.Distances([[0, 1, 2], [1, 0, 3], [2, 3, 0]], ["a", "b", "ab"]).subset(x).taxa.labels,
+    lambda x: st.Characters(["acgt", "aggt", "acct"], ["a", "b", "ab"]).subset(x).taxa.labels,
+    lambda x: st.Characters(["acgt"], x).taxa.labels,
+], ids=["Taxa", "Distances", "Distances.subset", "Characters.subset", "Characters"])
+def test_one_label_is_a_list_of_one_not_its_letters(make):
+    """The letters of "ab" are taxa too, so reading it as a list gave a and b, silently. In R
+    there is no other way to write one label: a vector of length one becomes a string."""
+    assert make("ab") == make(["ab"]) == ("ab",)
+
+
+def test_letters_are_not_labels():
+    with pytest.raises(ValueError, match="2 taxa but 1 label"):
+        st.Distances([[0, 1], [1, 0]], "ab")
+
+
+def test_a_label_that_is_not_there_is_named():
+    d = st.Distances([[0, 1], [1, 0]], ["a", "b"])
+    for ask in (lambda: d.subset("ab"), lambda: d.distance("a", "ab"), lambda: d.taxa.index("ab"),
+                lambda: st.Characters(["ac", "ag"], ["a", "b"]).subset(["a", "ab"])):
+        with pytest.raises(ValueError, match="no taxon is called 'ab'"):
+            ask()
+
+
+def test_one_sequence_is_not_one_sequence_per_letter():
+    c = st.Characters("acgt", "x")
+    assert (c.sequences, c.taxa.labels) == (["acgt"], ("x",))
+
+
+def test_one_tree_is_a_list_of_one():
+    one = st.Trees("((a,b),c);")
+    assert one.newick == st.Trees(["((a,b),c);"]).newick and len(one) == 1
+    assert one.taxa.labels == ("a", "b", "c")
+
+
+@pytest.mark.parametrize("several", ["(a,b);(a,c);", "(a,b);\n(a,c);\n", "('a;',b);[;](a,c);"])
+def test_several_trees_in_one_string_are_refused(several):
+    """Newick ends at the first semicolon: the trees after it were left out silently."""
+    for given in (several, [several], ["(a,b);", several]):
+        with pytest.raises(ValueError, match="more than one tree"):
+            st.Trees(given)
+
+
+@pytest.mark.parametrize("newick,labels", [
+    ("(a,b)", ("a", "b")), ("(a,b) ; \n", ("a", "b")), ("(a,b);;", ("a", "b")),
+    ("('a;x',b);", ("a;x", "b")), ("[one; two](a,b);", ("a", "b")), ("(a,b);[end; of it]", ("a", "b")),
+])
+def test_a_semicolon_elsewhere_does_not_make_it_several(newick, labels):
+    assert st.Trees(newick).taxa.labels == st.Trees([newick]).taxa.labels == labels
