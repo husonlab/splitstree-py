@@ -45,7 +45,8 @@ conda install -c conda-forge openjdk        # or: brew install openjdk, apt inst
 
 The package finds it through `JAVA_HOME`, the `java` on your `PATH`, or (on macOS) every JDK
 that `/usr/libexec/java_home` knows about. If it finds none, the error lists everything it
-looked at and why each one was rejected. See [troubleshooting](docs/guide.md#troubleshooting).
+looked at and why each one was rejected.
+See [troubleshooting](https://husonlab.github.io/splitstree-py/guide.html#troubleshooting).
 
 On macOS, do not use Apple's own `/usr/bin/python3`: a JVM crashes it. The package says so
 rather than crashing. Python from python.org, Homebrew or conda all work.
@@ -66,7 +67,8 @@ rather than crashing. Python from python.org, Homebrew or conda all work.
 (`st.neighbor_net(dist, inference_algorithm="SplitsTree4")`). Each also exists as a class of
 its Java name, `st.NeighborNet(...)`, which carries options for reuse and has `.citation`.
 `st.list_algorithms("distances")` shows what applies to what; `help(st.NeighborNet)` shows
-the options with their defaults. The [algorithm reference](docs/algorithms.md) lists them all.
+the options with their defaults. The
+[algorithm reference](https://husonlab.github.io/splitstree-py/algorithms.html) lists them all.
 
 **Drawing**: `.plot()` on splits, trees and networks draws with matplotlib, using the
 coordinates SplitsTree computes (outline or full split network; rectangular, circular or
@@ -83,8 +85,9 @@ detected or taken from the file suffix.
 
 ## Learn it
 
-- [`examples/tutorial.ipynb`](examples/tutorial.ipynb), a Jupyter notebook that runs through
-  everything and reproduces the buttercups Neighbor-Net of Bryant & Huson (2023). To open it:
+- [`examples/tutorial.ipynb`](https://github.com/husonlab/splitstree-py/blob/main/examples/tutorial.ipynb),
+  a Jupyter notebook that runs through everything and reproduces the buttercups Neighbor-Net
+  of Bryant & Huson (2023). To open it:
 
   ```
   pip install "splitstree[notebook]"
@@ -93,11 +96,12 @@ detected or taken from the file suffix.
 
   then press Shift+Enter in each cell. GitHub also shows it, with its output, without
   installing anything.
-- [`examples/`](examples), eight short scripts, one per topic: a quick start, trees and
-  bootstrap, split networks, haplotype networks, rooted networks, consensus, options and
-  discovery, and getting data in and out.
-- [The user guide](docs/guide.md): concepts, the JVM, files, drawing, reproducibility and
-  troubleshooting.
+- [`examples/`](https://github.com/husonlab/splitstree-py/tree/main/examples),
+  eight short scripts, one per topic: a quick start, trees and bootstrap, split networks,
+  haplotype networks, rooted networks, consensus, options and discovery, and getting data
+  in and out.
+- [The user guide](https://husonlab.github.io/splitstree-py/guide.html): concepts, the JVM,
+  files, drawing, reproducibility and troubleshooting.
 - `st.datasets` holds nine small bundled datasets, so every example runs as it stands.
 
 ## Citing
@@ -126,9 +130,11 @@ pip install -e ".[dev]"
 pytest                                                      # ~610 tests, about 20 s
 ```
 
-[docs/development.md](docs/development.md) covers how the package is built, what each test
-file guards, and how to accept a changed answer (`pytest --update-golden`).
-[docs/publishing.md](docs/publishing.md) covers how the package is released.
+[docs/development.md](https://github.com/husonlab/splitstree-py/blob/main/docs/development.md)
+covers how the package is built, what each test file guards, and how to accept a changed
+answer (`pytest --update-golden`).
+[docs/publishing.md](https://github.com/husonlab/splitstree-py/blob/main/docs/publishing.md)
+covers how the package is released.
 
 ## Licence
 

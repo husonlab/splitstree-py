@@ -7,6 +7,7 @@ executed cell by cell. Both take a few seconds each, so they are marked slow:
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -56,3 +57,15 @@ def test_the_notebook_is_generated_from_its_source():
         sys.path.pop(0)
     nb = nbformat.read(EXAMPLES / "tutorial.ipynb", as_version=4)
     assert [c.source for c in nb.cells] == [c.source for c in build_notebook.CELLS]
+
+
+def test_the_links_of_the_readme_work_on_pypi():
+    """PyPI shows README.md as the project page, where a relative link leads nowhere. The
+    links to this repository and its Pages site must lead to files that are here."""
+    root = EXAMPLES.parent
+    links = re.findall(r"\]\(([^)\s]+)\)", (root / "README.md").read_text(encoding="utf-8"))
+    assert links and [x for x in links if not x.startswith("https://")] == []
+    ours = [re.sub(r"^.*/splitstree-py/(?:(?:blob|tree)/main/)?|#.*$", "", x)
+            for x in links if "/splitstree-py/" in x]
+    files = [f"docs/{x[:-5]}.md" if x.endswith(".html") else x for x in ours]
+    assert files and [x for x in files if not (root / x).exists()] == []

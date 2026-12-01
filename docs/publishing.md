@@ -12,7 +12,7 @@ A proposal, written 2026-11-28. The decisions marked **(decide)** are Daniel's.
 | one wheel for every platform? | measured: on the first CI run (2026-11-28) the Linux-built jars, JavaFX included, passed the suite on Linux and on macOS arm64, and on Windows all but three tests that assumed POSIX paths (527 and 524 passed; Python 3.13). Locally, an x86_64 Mac Python 3.12 with arm64 JavaFX jars passes it too |
 | tests | about 610; the full suite has passed locally on arm64 Python 3.10 and 3.12 (Java 23) and x86_64 Python 3.12 (Java 22); CI runs Linux, macOS and Windows with Python 3.10 and 3.13 (Java 21), and Linux with Python 3.12 (Java 17) |
 | docs | README, user guide, algorithm reference, eight examples, a tutorial notebook |
-| SplitsTree inside | 6.11.1 (the tag, `3f175958`), with jloda3 `edf25615` |
+| SplitsTree inside | 6.11.1 (the tag, `3f175958`), with jloda3 `217e1f03` in 6.11.1.0rc1; `pyproject.toml` names both |
 
 ## The recommendation, in short
 
@@ -108,8 +108,8 @@ Things to do, roughly in order:
   them and is included in the wheel as a licence file. **Review it**: the OpenJFX and ojAlgo
   licences are as those projects publish them, not as read from the jars.
 - [x] **Build the jars from a tagged SplitsTree**, and from a jloda3 commit that is pushed:
-  `v6.11.1` (2026-11-30) and `edf25615`. `pyproject.toml` pins the tag for `release.yml`, and
-  jloda3 still as `main`.
+  `scripts/release.sh` builds both from GitHub and pins the tag of SplitsTree and the commit
+  of jloda3 in `pyproject.toml`, which `release.yml` uses (6.11.1.0rc1: `v6.11.1`, `217e1f03`).
 - [ ] **Make the repository public**, and let `tests.yml` run once on all three platforms.
   This also answers open question Q3 of SplitsTree (one wheel or five) for Linux and Windows.
 - [ ] **Strip the native libraries from the bundled `javafx-graphics` jar** (plan §8). The
