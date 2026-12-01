@@ -58,7 +58,7 @@ from .errors import (
     SplitsTreeError,
 )
 
-__version__ = "6.11.1.0rc2"
+__version__ = "6.11.1.0"
 
 __all__ = [
     "Taxa",
