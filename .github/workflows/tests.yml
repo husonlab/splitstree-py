@@ -97,6 +97,33 @@ jobs:
         run: |
           for f in examples/[0-9]*.py; do echo "== $f"; python "$f" || exit 1; done
 
+  # GitHub's Ubuntu has the libraries JavaFX's Linux font library needs, so the jobs above
+  # cannot see a failure to load it; conda-forge's build container and minimal images can.
+  minimal-linux:
+    name: Linux without Pango, GLib and fontconfig (python:3.12-slim)
+    needs: jars
+    runs-on: ubuntu-latest
+    container: python:3.12-slim
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: splitstree/jars
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The container must not have them
+        run: |
+          if ldconfig -p | grep -E 'libpango-1\.0|libglib-2\.0|libfontconfig'; then
+            echo "::error::the image has the libraries this job is meant to run without"; exit 1
+          fi
+      - run: python -m pip install -e ".[dev]"
+      - name: Which JVM, which SplitsTree
+        run: python -c "import splitstree as st; st.start(); print(st.jvm()); print(st.splitstree_version())"
+      - run: python -m pytest -q
+
   wheel:
     name: Build and install the wheel
     needs: jars

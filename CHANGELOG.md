@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Against SplitsTree 6.11.1. Needs Python 3.10 or later.
+
+### Fixed
+
+- On Linux without Pango, GLib and fontconfig, as in minimal containers and on some clusters,
+  the first file read or written failed with `UnsatisfiedLinkError: no javafx_font_pango`
+  (jloda's program properties asked JavaFX for a font, and could not do without one).
+
 ## 6.11.1.1 (2026-12-02)
 
 Against SplitsTree 6.11.1. Needs Python 3.10 or later.
