@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.11.1.1 (2026-12-02)
 
 Against SplitsTree 6.11.1. Needs Python 3.10 or later.
 
