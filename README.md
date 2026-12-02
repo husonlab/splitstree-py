@@ -48,9 +48,9 @@ winget install Microsoft.OpenJDK.21         # on Windows
 On Windows, open a new PowerShell window afterwards: one that was already open does not find
 the new Java.
 
-The package finds it through `JAVA_HOME`, the `java` on your `PATH`, or (on macOS) every JDK
-that `/usr/libexec/java_home` knows about. If it finds none, the error lists everything it
-looked at and why each one was rejected.
+The package finds it through `JAVA_HOME`, in the conda environment that Python is in, as the
+`java` on your `PATH`, or (on macOS) among the JDKs that `/usr/libexec/java_home` knows about.
+If it finds none, the error lists everything it looked at and why each one was rejected.
 See [troubleshooting](https://husonlab.github.io/splitstree-py/guide.html#troubleshooting).
 
 On macOS, do not use Apple's own `/usr/bin/python3`: a JVM crashes it. The package says so

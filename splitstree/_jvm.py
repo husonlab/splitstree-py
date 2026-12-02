@@ -202,6 +202,13 @@ def _candidates() -> list[tuple[str, Path | None]]:
         value = os.environ.get(var)
         found.append((f"${var}", Path(value) if value else None))
 
+    # conda's openjdk is not in bin: activating the environment sets JAVA_HOME to it. Jupyter
+    # and R use an environment without activating it.
+    for prefix in dict.fromkeys((sys.prefix, sys.base_prefix)):
+        if (Path(prefix) / "conda-meta").is_dir():
+            library = Path(prefix, "Library", "lib") if os.name == "nt" else Path(prefix, "lib")
+            found.append(("conda environment of this Python", library / "jvm"))
+
     launcher = shutil.which("java")
     found.append((_ON_PATH, Path(launcher) if launcher else None))     # not a home: a program
 
@@ -374,7 +381,6 @@ def start() -> None:
 
     _refuse_apple_python()
 
-    import jpype  # imported here so that `import splitstree` stays cheap
     import jpype.imports  # installs the import hook, so `from splitstree6.data import ...` works
 
     jvm = find_jvm()

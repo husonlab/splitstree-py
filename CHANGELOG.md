@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Against SplitsTree 6.11.1. Needs Python 3.10 or later.
+
+### Fixed
+
+- In a conda environment that is not activated, as in a Jupyter kernel or in R, the Java of that
+  environment was not found.
+
+### Changed
+
+- `THIRD_PARTY_NOTICES.md` now has the texts of the licences of the bundled jars, not only
+  their names.
+
 ## 6.11.1.0 (2026-12-01)
 
 Against SplitsTree 6.11.1. Needs Python 3.10 or later.

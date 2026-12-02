@@ -113,12 +113,14 @@ def fake_home(home: Path) -> Path:
 
 
 @pytest.fixture
-def only_java_on_path(monkeypatch):
-    """Nothing configured, JAVA_HOME not set: java on PATH is the only source left."""
+def only_java_on_path(monkeypatch, tmp_path):
+    """Nothing configured, JAVA_HOME not set, no conda: java on PATH is the only source left."""
     monkeypatch.setitem(_jvm._config, "jvm_path", None)
     for var in ("SPLITSTREE_JAVA_HOME", "JAVA_HOME"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(_jvm, "_macos_installed_jvms", lambda: [])
+    for name in ("prefix", "base_prefix"):
+        monkeypatch.setattr(sys, name, str(tmp_path / "no conda"))
     return lambda launcher: monkeypatch.setattr(_jvm.shutil, "which", lambda name: str(launcher))
 
 
@@ -158,6 +160,46 @@ def test_java_on_path_that_is_too_old_is_rejected(only_java_on_path, tmp_path):
     with pytest.raises(st.JvmNotFoundError, match="Java 8, need 17 or later") as e:
         _jvm.find_jvm()
     assert str(launcher) in str(e.value)
+
+
+def conda_environment(prefix: Path) -> Path:
+    """An environment with openjdk in it, as conda-forge lays it out."""
+    (prefix / "conda-meta").mkdir(parents=True)
+    return prefix / "Library" / "lib" / "jvm" if os.name == "nt" else prefix / "lib" / "jvm"
+
+
+def test_the_java_of_the_conda_environment_is_a_candidate_before_the_path(monkeypatch, tmp_path):
+    """Activating the environment sets JAVA_HOME, but Jupyter and R do not activate it."""
+    home = conda_environment(tmp_path / "env")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "env"))
+    where = [x for _, x in _jvm._candidates()]
+    sources = [x for x, _ in _jvm._candidates()]
+    assert where.count(home) == 1
+    assert sources.index("$JAVA_HOME") < where.index(home) < sources.index(_jvm._ON_PATH)
+
+
+def test_a_virtual_environment_made_from_conda_has_its_java(monkeypatch, tmp_path):
+    home = conda_environment(tmp_path / "env")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "env"))
+    assert home in [x for _, x in _jvm._candidates()]
+
+
+def test_outside_conda_there_is_no_such_candidate(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path))
+    assert not any("conda" in source for source, _ in _jvm._candidates())
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a home must have a java.exe, which this test cannot make")
+def test_the_java_of_the_conda_environment_is_found(only_java_on_path, monkeypatch, tmp_path):
+    home = conda_environment(tmp_path / "env")
+    library = fake_home(home)
+    fake_java(home / "bin", *fits(home))
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
+    only_java_on_path(tmp_path / "there is no java")
+    assert _jvm.find_jvm().library == library
 
 
 def test_a_home_whose_library_is_elsewhere(tmp_path):
