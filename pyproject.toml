@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splitstree"
-version = "6.12.0.0rc1"
+version = "6.12.0.0"
 description = "Phylogenetic trees and networks: the SplitsTree algorithms, from Python"
 readme = "README.md"
 requires-python = ">=3.10"
