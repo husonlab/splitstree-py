@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+Against SplitsTree 6.12.0. Needs Python 3.10 or later.
+
+### Carried over from SplitsTree 6.12.0
+
+No algorithm or option was added, removed or renamed. From its release notes, what matters
+here:
+
+- **`phylo_fusion` gives other networks.** It was corrected: for trees that are not fully
+  resolved the network did not always contain all input trees; with many missing taxa it
+  could fail with an error; and for trees that are not fully resolved and differ in their
+  taxa it could add reticulations that the trees do not call for. Three or more trees are
+  now combined in another order, and the search starts with the taxa that most trees have.
+  Only for two fully resolved trees on the same taxa is the network unchanged. It is also
+  faster (10 trees on 100 taxa: 1 second instead of 104).
+- **`autumn_algorithm` returns a network for some pairs of trees that are not fully
+  resolved, for which it returned none** (the number of reticulations came out one too
+  small). With the default options, a network that it did return is unchanged; with
+  `reroot_to_minimize`, another rooting can be chosen for such trees. With
+  `tree_child_only`, SplitsTree now warns when none of the networks is tree-child and the
+  result is therefore empty.
+- PhyloFusion's warning "Network might not contain tree" is gone: it could not detect a
+  missing tree.
+
+From jloda: in a Nexus file, characters 127 to 255 in a comment, such as accented letters,
+are kept; they were dropped and split the line.
+
+### Golden answers
+
+- `cichlids/phylo_fusion` is recorded anew: the network of the cichlid gene trees has 4
+  reticulations instead of 6, on the same 37 taxa. The other 35 answers are unchanged.
+
 ## 6.11.1.2 (2026-12-02)
 
 Against SplitsTree 6.11.1. Needs Python 3.10 or later.
