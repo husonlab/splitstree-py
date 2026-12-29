@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splitstree"
-version = "6.11.1.2"
+version = "6.12.0.0rc1"
 description = "Phylogenetic trees and networks: the SplitsTree algorithms, from Python"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -62,5 +62,5 @@ testpaths = ["tests"]
 # algorithm surface differs from the committed one. Update both, together with
 # algorithms.py and tests/golden/answers.json, in the commit that prepares a release.
 [tool.splitstree]
-splitstree6 = "v6.11.1"
-jloda3 = "7e0f9a4436b4c825064191f892b4d1004a388dc4"
+splitstree6 = "v6.12.0"
+jloda3 = "c83bfeda2079096aad0530a5455687ebd6afe8d2"
